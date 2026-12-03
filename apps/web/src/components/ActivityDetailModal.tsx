@@ -28,6 +28,12 @@ import {
 } from "./activity-detail/format";
 import { formatSwimMetres } from "./distance";
 import { AnalysisPanel } from "./activity-detail/AnalysisPanel";
+import {
+  ActivityNote,
+  activityNoteKey,
+  noteChangedSinceAnalysis,
+  type ActivityNoteResponse,
+} from "./activity-detail/ActivityNote";
 import { SummaryStats } from "./activity-detail/SummaryStats";
 import { SportMetrics } from "./activity-detail/SportMetrics";
 import { LapsSection } from "./activity-detail/LapsSection";
@@ -56,6 +62,13 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
   const [streamedAnalysis, setStreamedAnalysis] = useState<string | null>(null);
   const analysis = streamedAnalysis ?? data?.analysis?.text ?? null;
   const [analyzing, setAnalyzing] = useState(false);
+  // The same key ActivityNote fetches and writes, so SWR shares one request and
+  // a saved note shows up here at once. Only read for the "note changed" line.
+  const { data: noteData, mutate: revalidateNote } = useSWR<ActivityNoteResponse>(
+    activityNoteKey(activity.id),
+    fetcher,
+    { revalidateOnFocus: false },
+  );
 
   async function runAnalysis() {
     if (analyzing) return;
@@ -82,6 +95,9 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
       setStreamedAnalysis("Analysis failed. Check that your Anthropic API key is configured, then try again.");
     } finally {
       setAnalyzing(false);
+      // The analysis is saved before the stream closes, so this picks up the
+      // new analysisAt and clears "your note changed since this analysis".
+      void revalidateNote();
     }
   }
   const discipline = getDiscipline(activity);
@@ -179,12 +195,16 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
 
           {data?.metrics && <SportMetrics metrics={data.metrics} />}
 
-          <AnalysisPanel
-            analysis={analysis}
-            analyzing={analyzing}
-            ready={Boolean(data)}
-            onRun={runAnalysis}
-          />
+          <div className="space-y-4">
+            <ActivityNote key={activity.id} activityId={activity.id} />
+            <AnalysisPanel
+              analysis={analysis}
+              analyzing={analyzing}
+              ready={Boolean(data)}
+              onRun={runAnalysis}
+              noteChanged={noteChangedSinceAnalysis(noteData)}
+            />
+          </div>
 
           <StreamCharts
             points={points}

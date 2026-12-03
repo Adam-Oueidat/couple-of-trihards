@@ -28,6 +28,7 @@ import {
 import { saveAnalysis } from "@/lib/analyses";
 import { updatePersonalBests } from "@/lib/personal-bests";
 import { learnFromAthlete } from "@/lib/brain-notes";
+import { getActivityNote } from "@/lib/activity-notes";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -61,10 +62,14 @@ export async function POST(request: NextRequest) {
   // Streams and the athlete's FTP are what turn a ride into power, NP, IF and
   // TSS and a run into cadence and drift — without them the coach only ever
   // saw averages. Both are cached by the activity modal that launched this.
-  const [detail, streams, athlete] = await Promise.all([
+  // The athlete's private TriLog note on this activity goes into the request
+  // beside the Strava description. It already reached the coach's notes when it
+  // was saved (api/activities/[id]/note), so it is not learned from again here.
+  const [detail, streams, athlete, note] = await Promise.all([
     getActivityDetail(auth, activityId),
     getActivityStreams(auth, activityId),
     getAthleteDetail(auth).catch(() => null),
+    getActivityNote(userId, String(activityId)),
   ]);
   await updatePersonalBests(userId, detail);
   // What the athlete wrote on their own activity ("left calf tight from 8 km")
@@ -127,7 +132,12 @@ export async function POST(request: NextRequest) {
       },
       { type: "text", text: trainingContext },
     ],
-    messages: [{ role: "user", content: buildActivityAnalysisRequest(detail, metrics) }],
+    messages: [
+      {
+        role: "user",
+        content: buildActivityAnalysisRequest(detail, metrics, note?.text ?? null),
+      },
+    ],
   });
 
   const encoder = new TextEncoder();
