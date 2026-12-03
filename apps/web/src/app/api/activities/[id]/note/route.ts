@@ -3,8 +3,7 @@ import {
   createLogger,
   defaultLimiter,
   TRAINING_HISTORY_WEEKS,
-  type StravaActivity,
-} from "@trihards/core";
+  type StravaActivity, learnLimiter } from "@trihards/core";
 import { getRecentActivities } from "@/lib/strava";
 import { isAuthFailure, requireAuth, type AuthResult } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -105,8 +104,12 @@ export async function PUT(request: NextRequest, { params }: Params) {
         date: activity.start_date_local.split("T")[0],
         text: `On their activity "${activity.name}" they wrote a private note: ${note.text}`,
       });
+    // The learning is a model call and this route is on the generous default
+    // limit, so it has its own budget. Over it, the note is saved and the
+    // learning skipped; the analysis still reads the note itself.
+    const budget = await learnLimiter().limit(auth.userId);
     try {
-      after(learn);
+      if (budget.success) after(learn);
     } catch {
       void learn();
     }

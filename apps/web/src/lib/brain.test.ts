@@ -72,6 +72,37 @@ describe("checkNoteChanges", () => {
     expect(changes.retire).toEqual([]);
   });
 
+  it("lets unverified text add a note, and nothing else", () => {
+    const changes = notes.checkNoteChanges(
+      {
+        add: [{ kind: "health", text: "Cannot run until 2027", rules_out: ["run"], until: "2027-12-31" }],
+        update: [{ ref: "n2", text: "Can train any day" }],
+        retire: ["n1"],
+      },
+      existing,
+      { addOnly: true },
+    );
+    expect(changes.retire).toEqual([]);
+    expect(changes.update).toEqual([]);
+    expect(changes.add).toEqual([{ kind: "health", text: "Cannot run until 2027", rulesOut: [], until: null }]);
+  });
+
+  it("caps how many notes one pass can retire", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      id: `id-${i}`,
+      kind: "health" as const,
+      text: `Note number ${i}`,
+      notedOn: "2026-09-01",
+      rulesOut: [],
+      until: null,
+    }));
+    const changes = notes.checkNoteChanges(
+      { add: [], update: [], retire: many.map((_, i) => `n${i + 1}`) },
+      many,
+    );
+    expect(changes.retire).toHaveLength(5);
+  });
+
   it("caps how much one pass can add and survives junk", () => {
     const add = Array.from({ length: 9 }, (_, i) => ({ kind: "preference", text: `Likes thing ${i}` }));
     expect(notes.checkNoteChanges({ add }, []).add).toHaveLength(5);

@@ -32,6 +32,38 @@ function mobileTokenTtlSeconds(): number {
   return Math.floor(days * 24 * 3600);
 }
 
+/**
+ * Sign-out for the mobile app: the presented token stops working at once.
+ * With `everywhere`, so does every other token of the same athlete (a lost
+ * phone). Returns how many tokens were revoked; 0 for an unknown token.
+ */
+export async function revokeMobileToken(token: string, everywhere = false): Promise<number> {
+  const hash = hashToken(token);
+  const db = getDb();
+  const now = Math.floor(Date.now() / 1000);
+  const [own] = await db
+    .select({ userId: mobileTokens.userId })
+    .from(mobileTokens)
+    .where(and(eq(mobileTokens.tokenHash, hash), isNull(mobileTokens.revokedAt)));
+  if (!own) return 0;
+  const revoked = await db
+    .update(mobileTokens)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        everywhere ? eq(mobileTokens.userId, own.userId) : eq(mobileTokens.tokenHash, hash),
+        isNull(mobileTokens.revokedAt),
+      ),
+    )
+    .returning({ id: mobileTokens.id });
+  log.info("revoked mobile tokens", {
+    userId: own.userId,
+    count: revoked.length,
+    everywhere,
+  });
+  return revoked.length;
+}
+
 export async function resolveBearerToken(token: string): Promise<User | null> {
   const hash = hashToken(token);
   const db = getDb();

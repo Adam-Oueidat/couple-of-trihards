@@ -1,3 +1,4 @@
+import { isDateNear } from "@trihards/core";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest } from "next/server";
 import {
@@ -10,6 +11,9 @@ import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
 
 const log = createLogger("api:chat");
+
+// A reply that rearranges more than this is one the athlete should confirm.
+const MAX_CALENDAR_WRITES_PER_REPLY = 4;
 import { getRecentActivities } from "@/lib/strava";
 import {
   buildTrainingContext,
@@ -189,9 +193,8 @@ export async function POST(request: NextRequest) {
   // The browser sends its local date so the coach reasons in the athlete's
   // timezone rather than the server's UTC clock.
   const clientToday =
-    typeof body.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
-      ? body.today
-      : undefined;
+    // Only as a time-zone hint: it must sit within two days of the server's clock.
+    isDateNear(body.today, 2, 2) ? body.today : undefined;
   // ...and its IANA timezone, which is what lets us report a *time* rather than
   // just a date. Callers that send neither (the planned mobile app, scripts)
   // still fall through to the activity-derived offset and then to server UTC.
@@ -310,6 +313,10 @@ export async function POST(request: NextRequest) {
     async start(controller) {
       const wire = wireFor(controller, events);
       try {
+        // Calendar changes the coach has made in this reply. Whatever is in
+        // the prompt (an activity name, a plan note) can ask for more; the
+        // cap is enforced here, not requested there.
+        let calendarWrites = 0;
         for (let round = 0; round < 5; round++) {
           // Beta namespace for `block_binding`. Sonnet 5.5 ties a thinking
           // block to the exact system prompt, tools and earlier messages that
@@ -418,6 +425,15 @@ export async function POST(request: NextRequest) {
                     clientToday,
                   }),
                 );
+              } else if (
+                (block.name === "add_workout" || block.name === "move_session") &&
+                ++calendarWrites > MAX_CALENDAR_WRITES_PER_REPLY
+              ) {
+                log.warn("coach calendar change refused: per-reply cap", {
+                  userId,
+                  tool: block.name,
+                });
+                result = `Not done: at most ${MAX_CALENDAR_WRITES_PER_REPLY} calendar changes per reply. Tell the athlete which changes were made and which were not, and ask them to confirm the rest in their next message.`;
               } else if (block.name === "add_workout") {
                 try {
                   const input = validateWorkoutInput(block.input);

@@ -1,3 +1,4 @@
+import { daysBetween, isCalendarDate } from "@trihards/core";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, planOverrides, trainingPlans, type Db } from "@trihards/db";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -13,6 +14,8 @@ import { getActiveTrainingPlan } from "./training-plans";
 export type { PlanOverride, PlanOverrideMap };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// How far the coach may move a session from its planned date.
+const MAX_MOVE_DAYS = 60;
 
 export interface OverrideInput {
   sessionId: string;
@@ -46,8 +49,8 @@ export function validateOverrideInput(input: unknown): OverrideInput {
     throw new Error("sessionId required");
   if (typeof o.originalDate !== "string" || !DATE_RE.test(o.originalDate))
     throw new Error("originalDate must be YYYY-MM-DD");
-  if (typeof o.newDate !== "string" || !DATE_RE.test(o.newDate))
-    throw new Error("newDate must be YYYY-MM-DD");
+  // The date a session moves to has to exist: "2026-02-31" has the right shape.
+  if (!isCalendarDate(o.newDate)) throw new Error("newDate must be a real date, YYYY-MM-DD");
   if (o.hidden !== undefined && typeof o.hidden !== "boolean")
     throw new Error("hidden must be a boolean");
   if (o.skipped !== undefined && typeof o.skipped !== "boolean")
@@ -300,6 +303,13 @@ export async function moveSession(
 
   const session = plan.sessions.find((s) => s.id === sessionId);
   if (!session) throw new Error(`No session with id ${sessionId} in this plan`);
+  // The coach reschedules within a few weeks. A date far from the session's
+  // own would move it out of the athlete's sight.
+  if (!isCalendarDate(newDate) || Math.abs(daysBetween(session.date, newDate)) > MAX_MOVE_DAYS) {
+    throw new Error(
+      `new_date must be a real date within ${MAX_MOVE_DAYS} days of the session's own date (${session.date})`,
+    );
+  }
 
   const input = validateOverrideInput({
     sessionId,
