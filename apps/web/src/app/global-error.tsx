@@ -25,8 +25,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#030712",
-          color: "#fff",
+          backgroundColor: "#14100b",
+          color: "#f4ead6",
           fontFamily:
             "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
         }}
@@ -41,14 +41,14 @@ export default function GlobalError({
               margin: 0,
             }}
           >
-            Tri<span style={{ color: "#f97316" }}>Log</span>
+            Tri<span style={{ color: "#ff66cc" }}>Log</span>
           </h1>
 
           <h2 style={{ fontSize: "1.5rem", marginTop: "1.5rem" }}>
             TriLog couldn&apos;t start
           </h2>
 
-          <p style={{ color: "#9ca3af", lineHeight: 1.6 }}>
+          <p style={{ color: "#9a8c6e", lineHeight: 1.6 }}>
             Something failed before the page could render. Your training data is
             safe — this is a problem loading the app itself.
           </p>
@@ -60,8 +60,8 @@ export default function GlobalError({
               marginTop: "1.5rem",
               border: 0,
               borderRadius: "9999px",
-              backgroundColor: "#f97316",
-              color: "#fff",
+              backgroundColor: "#ff66cc",
+              color: "#14100b",
               fontSize: "1rem",
               fontWeight: 500,
               padding: "0.5rem 1.25rem",
@@ -74,7 +74,7 @@ export default function GlobalError({
             <p
               style={{
                 fontSize: "0.75rem",
-                color: "#4b5563",
+                color: "#7c6e54",
                 marginTop: "1.5rem",
                 fontFamily: "ui-monospace, monospace",
               }}

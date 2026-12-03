@@ -51,24 +51,24 @@ export function TrainingLoadChart({ data }: Props) {
   return (
     <ResponsiveContainer width="100%" height={240}>
       <LineChart data={data} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
         <XAxis
           dataKey="date"
           tickFormatter={tickFormatter}
-          tick={{ fill: "#9ca3af", fontSize: 11 }}
+          tick={{ fill: "var(--text-muted)", fontSize: 11 }}
           axisLine={false}
           tickLine={false}
         />
-        <YAxis tick={{ fill: "#9ca3af", fontSize: 11 }} axisLine={false} tickLine={false} />
+        <YAxis tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
         <Tooltip content={<CustomTooltip />} />
         <Legend
           wrapperStyle={{ paddingTop: "12px", fontSize: "12px" }}
-          formatter={(value) => <span style={{ color: "#d1d5db" }}>{value}</span>}
+          formatter={(value) => <span style={{ color: "var(--text-secondary)" }}>{value}</span>}
         />
-        <ReferenceLine y={0} stroke="#4b5563" strokeDasharray="4 2" />
-        <Line type="monotone" dataKey="ctl" name="CTL (Fitness)" stroke="#f97316" strokeWidth={2} dot={false} />
-        <Line type="monotone" dataKey="atl" name="ATL (Fatigue)" stroke="#f43f5e" strokeWidth={2} dot={false} />
-        <Line type="monotone" dataKey="tsb" name="TSB (Form)" stroke="#a78bfa" strokeWidth={1.5} dot={false} strokeDasharray="4 2" />
+        <ReferenceLine y={0} stroke="var(--text-faint)" strokeDasharray="4 2" />
+        <Line type="monotone" dataKey="ctl" name="CTL (Fitness)" stroke="var(--accent)" strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey="atl" name="ATL (Fatigue)" stroke="var(--text-secondary)" strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey="tsb" name="TSB (Form)" stroke="var(--text-muted)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" />
       </LineChart>
     </ResponsiveContainer>
   );

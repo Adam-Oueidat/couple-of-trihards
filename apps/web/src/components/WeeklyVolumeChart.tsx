@@ -144,24 +144,24 @@ export function WeeklyVolumeChart({ data }: Props) {
         >
           <CartesianGrid
             strokeDasharray="3 3"
-            stroke="#374151"
+            stroke="var(--chart-grid)"
             vertical={false}
           />
           <XAxis
             dataKey="week"
-            tick={{ fill: "#9ca3af", fontSize: 11 }}
+            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: "#9ca3af", fontSize: 11 }}
+            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             unit="h"
           />
           <Tooltip
             content={<CustomTooltip />}
-            cursor={{ fill: "rgba(255,255,255,0.04)" }}
+            cursor={{ fill: "var(--inset)", fillOpacity: 0.6 }}
           />
           {visible.map((d) => (
             <Bar

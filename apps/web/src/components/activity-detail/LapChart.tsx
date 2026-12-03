@@ -74,7 +74,7 @@ export function LapChart({
                 x2={VW}
                 y1={t.y}
                 y2={t.y}
-                stroke="#374151"
+                stroke="var(--chart-grid)"
                 strokeWidth={1}
                 strokeDasharray="4 4"
               />
@@ -86,7 +86,7 @@ export function LapChart({
                 y={H - b.bh}
                 width={Math.max(0, b.w - GAP * 2)}
                 height={b.bh}
-                fill={b.p.walk ? "#4b5563" : "#f97316"}
+                fill={b.p.walk ? "var(--text-faint)" : "var(--accent)"}
                 opacity={hover === null || hover === b.i ? 1 : 0.5}
                 onMouseEnter={() => setHover(b.i)}
               />
