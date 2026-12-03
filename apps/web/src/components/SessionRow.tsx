@@ -2,7 +2,7 @@ import { formatDuration, type SessionWithStatus } from "@trihards/core";
 
 // Locale and field order are carried over verbatim from the week list this was
 // extracted from — the rows must keep formatting dates exactly as before.
-const SESSION_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+const SESSION_DATE_FMT = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   month: "short",
   day: "numeric",

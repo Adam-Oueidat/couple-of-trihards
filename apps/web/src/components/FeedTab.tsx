@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import useSWR from "swr";
 import {
   formatDuration,
-  formatPace,
   formatSecondsAsClock,
   getDiscipline,
   plannedKmForWeek,
@@ -22,7 +21,10 @@ import { NextUpTab } from "./NextUpTab";
 import { GoalsCard } from "./GoalsCard";
 import { FITNESS_KEY } from "./FitnessProfile";
 import { readForm, TONE_VAR, gaugePercent } from "./OverviewHero";
-import { formatActivityDistance, formatMetres, formatSwimMetres } from "./distance";
+import { formatMetres, formatSwimMetres } from "./distance";
+import { DisciplineTag } from "./workout/DisciplineTag";
+import { ActivityStats } from "./workout/ActivityStats";
+import { verdictOf } from "./workout/verdict";
 
 // Opened from a feed card; carries three recharts charts, so it loads on click.
 const ActivityDetailModal = dynamic(
@@ -63,7 +65,7 @@ const DAY_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeri
 // "Week of Nov 30": the same name the Recap and Overview give a week. The ISO
 // number rides along as a quiet secondary label for athletes whose plans count
 // weeks that way.
-const WEEK_OF_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const WEEK_OF_FMT = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" });
 const WEEKDAY_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric" });
 
 function shiftDate(date: string, days: number): string {
@@ -86,17 +88,6 @@ function dayLabel(day: string, today: string): string {
   if (day === shiftDate(today, -1)) return `Yesterday · ${WEEKDAY_FMT.format(d)}`;
   return DAY_FMT.format(d);
 }
-
-/**
- * The analysis opens with a "**Verdict** — …" paragraph; that is the one line
- * worth reading on a card. Anything else falls back to the opening paragraph.
- */
-function verdictOf(text: string): string {
-  const match = text.match(/\*\*Verdict\*\*\s*[—–:-]?\s*([\s\S]*?)(?:\n\s*\n|\n\*\*|$)/);
-  const raw = (match ? match[1] : text.split(/\n\s*\n/)[0]) ?? "";
-  return raw.replace(/\*\*|__|`|^#+\s*/gm, "").replace(/\s+/g, " ").trim();
-}
-
 
 export function FeedTab({
   activities,
@@ -151,7 +142,7 @@ export function FeedTab({
               <ActivityCard
                 key={a.id}
                 activity={a}
-                verdict={analyses[a.id] ? verdictOf(analyses[a.id]) : null}
+                verdict={analyses[a.id] ? verdictOf(analyses[a.id]) || null : null}
                 onOpen={() => setSelected(a)}
               />
             ))}
@@ -344,7 +335,6 @@ function ActivityCard({
   onOpen: () => void;
 }) {
   const discipline = getDiscipline(activity);
-  const cfg = DISCIPLINE[discipline];
   // Strava marks a run race with workout_type 1 and a ride race with 11.
   const race = activity.workout_type === 1 || activity.workout_type === 11;
 
@@ -357,17 +347,14 @@ function ActivityCard({
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Tag color={cfg.color}>{cfg.label}</Tag>
-        {race && <Tag color="var(--accent)">Race</Tag>}
+        <DisciplineTag discipline={discipline} />
+        {race && <span className="tag border-orange-500/40 text-orange-400">Race</span>}
       </div>
       <h3 className="mt-3 text-lg font-medium leading-snug text-white">
         {activity.name}
       </h3>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-data text-[13px] tabular-nums text-gray-400">
-        {activity.distance > 0 && <span>{formatActivityDistance(activity)}</span>}
-        <span>{formatDuration(activity.moving_time / 60)}</span>
-        {activity.distance > 0 && <span>{formatPace(activity)}</span>}
-        {activity.average_heartrate != null && <span>{activity.average_heartrate.toFixed(0)} bpm</span>}
+      <div className="mt-2">
+        <ActivityStats activity={activity} variant="inline" />
       </div>
       {verdict && (
         <p className="mt-4 flex gap-2 border-t border-gray-700 pt-4 text-sm text-gray-400">
@@ -376,16 +363,6 @@ function ActivityCard({
         </p>
       )}
     </button>
-  );
-}
-
-/** A quiet hairline tag; the colour is one dot, not the whole pill. */
-function Tag({ color, children }: { color: string; children: React.ReactNode }) {
-  return (
-    <span className="tag gap-1.5 text-gray-300">
-      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
-      {children}
-    </span>
   );
 }
 

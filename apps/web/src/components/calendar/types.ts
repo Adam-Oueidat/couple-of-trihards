@@ -36,10 +36,4 @@ export const SKIPPED_BADGE =
 export const PLAN_CHIP = "bg-gray-800 border-gray-700 text-gray-200";
 
 /** The one place a chip carries its discipline colour: the glyph. */
-export const DISCIPLINE_GLYPH: Record<string, string> = {
-  run: "text-[var(--run)]",
-  ride: "text-[var(--ride)]",
-  swim: "text-[var(--swim)]",
-  strength: "text-[var(--strength)]",
-  other: "text-gray-500",
-};
+export { DISCIPLINE_INK as DISCIPLINE_GLYPH } from "../workout/DisciplineTag";

@@ -15,7 +15,7 @@ import { fetcher } from "@/lib/fetcher";
 import type { DraftResult, DraftView } from "@/lib/plan-drafts";
 import type { PlanSummary } from "@/lib/training-plans";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
+import { DISCIPLINE_INK } from "../workout/DisciplineTag";
 import { sessionLabel } from "../calendar/session-label";
 import { DRAFTS_KEY } from "./CreatePlanDialog";
 
@@ -519,8 +519,8 @@ function WeekBrowser({
                   sessions.map((s) => <SessionEditor key={s.id} session={s} plan={plan} edit={edit} />)
                 ) : (
                   sessions.map((s) => (
-                    <span key={s.id} title={s.notes} className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-1 text-xs ${DISCIPLINE_PILL[s.discipline]}`}>
-                      <DisciplineGlyph discipline={s.discipline} size={12} />
+                    <span key={s.id} title={s.notes} className={`inline-flex items-center gap-1.5 rounded-[6px] border border-gray-700 bg-gray-800 px-2 py-1 text-xs text-gray-200`}>
+                      <DisciplineGlyph discipline={s.discipline} size={12} className={DISCIPLINE_INK[s.discipline]} />
                       <span className="font-medium">{sessionLabel(s)}</span>
                     </span>
                   ))
@@ -554,8 +554,8 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span title={s.notes} className={`inline-flex min-w-0 items-center gap-1.5 rounded-[6px] border px-2 py-1 text-xs ${DISCIPLINE_PILL[s.discipline]}`}>
-        <DisciplineGlyph discipline={s.discipline} size={12} />
+      <span title={s.notes} className={`inline-flex min-w-0 items-center gap-1.5 rounded-[6px] border border-gray-700 bg-gray-800 px-2 py-1 text-xs text-gray-200`}>
+        <DisciplineGlyph discipline={s.discipline} size={12} className={DISCIPLINE_INK[s.discipline]} />
         <span className="truncate font-medium">{sessionLabel(s)}</span>
       </span>
       <input
