@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { customWorkouts, getDb, type CustomWorkout } from "@trihards/db";
+import { customWorkouts, getDb, type CustomWorkout, type Db } from "@trihards/db";
 import { TRAINING_DISCIPLINES, type TrainingDiscipline } from "@trihards/core";
 
 export type { CustomWorkout };
@@ -114,8 +114,17 @@ export async function addWorkout(
   input: WorkoutInput,
   addedBy: "athlete" | "coach",
 ): Promise<CustomWorkout> {
-  const db = getDb();
-  const [row] = await db
+  const [row] = await workoutInsert(getDb(), userId, input, addedBy);
+  return row;
+}
+
+/**
+ * The one statement that adds a workout, returning the new row. Exported so a
+ * caller can put it in a `db.batch` (see suggestions.ts) without keeping its
+ * own copy of the row shape.
+ */
+export function workoutInsert(db: Db, userId: string, input: WorkoutInput, addedBy: "athlete" | "coach") {
+  return db
     .insert(customWorkouts)
     .values({
       id: crypto.randomUUID(),
@@ -129,7 +138,6 @@ export async function addWorkout(
       addedBy,
     })
     .returning();
-  return row;
 }
 
 export async function deleteWorkout(userId: string, id: string): Promise<boolean> {

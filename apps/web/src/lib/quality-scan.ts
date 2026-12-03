@@ -30,7 +30,7 @@ const log = createLogger("quality-scan");
  * deliberately coarse, because the alternative is per-field versioning nobody
  * would keep accurate.
  */
-export const QUALITY_SCHEMA_VERSION = 1;
+export const QUALITY_SCHEMA_VERSION = 2;
 
 /**
  * Activities per batch. Stage one costs a stream fetch for every run and stage

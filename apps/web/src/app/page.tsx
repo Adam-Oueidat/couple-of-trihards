@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { devMockEnabled } from "@/lib/strava-mock";
+import { ThresholdMotif } from "@/components/ThresholdMotif";
 
 export default async function Home({
   searchParams,
@@ -17,34 +18,23 @@ export default async function Home({
   const authUrl = "/api/auth/strava/start";
 
   return (
-    <main className="min-h-screen bg-gray-950 flex items-center justify-center">
-      <div className="max-w-md w-full mx-4">
-        <div className="text-center mb-10">
-          <h1 className="font-display text-6xl font-bold text-white uppercase tracking-wide mb-2">
+    <main className="flex min-h-screen items-center justify-center bg-gray-950 px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="mb-8">
+          <h1 className="font-display text-6xl font-bold uppercase leading-none tracking-wide text-white">
             Tri<span className="text-orange-500">Log</span>
           </h1>
-          <p className="text-gray-400 text-lg">Triathlon training dashboard</p>
+          <p className="mt-3 text-lg leading-snug text-gray-400">
+            What to train next, drawn against your own threshold.
+          </p>
         </div>
 
-        <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-8 shadow-2xl">
-          <div className="flex justify-center mb-6">
-            <div className="grid grid-cols-3 gap-4 text-center w-full">
-              {[
-                { label: "Swim", color: "text-cyan-400" },
-                { label: "Ride", color: "text-blue-400" },
-                { label: "Run", color: "text-green-400" },
-              ].map(({ label, color }) => (
-                <div key={label} className="bg-gray-800 rounded-xl py-4">
-                  <div className={`text-sm font-bold ${color}`}>{label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-6 shadow-2xl sm:p-8">
+          <ThresholdMotif caption="A suggested run: 4 × 4 min just over threshold" />
 
-          <p className="text-gray-300 text-center mb-6 text-sm leading-relaxed">
-            Connect your Strava account to see weekly volume,
-            training load trends, and performance insights across
-            all three disciplines.
+          <p className="mt-6 mb-6 text-sm leading-relaxed text-gray-300">
+            Connect Strava and TriLog reads your swims, rides and runs, suggests
+            the session that fits your week, and tells you why.
           </p>
 
           {error && (

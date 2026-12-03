@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { anonLimiter, createLogger } from "@trihards/core";
 import { clientIp, withLimit } from "@/lib/api";
 import { isAllowedRedirect } from "@/lib/deep-link";
+import { parseCodeChallenge } from "@/lib/mobile-auth-codes";
 import { encodeState, OAUTH_STATE_COOKIE } from "@/lib/oauth-state";
 import { getStravaAuthUrl } from "@/lib/strava";
 
@@ -38,8 +39,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "invalid redirect" }, { status: 400 });
   }
 
+  // PKCE: the app must commit to a verifier now, so the one-time code the
+  // callback deep-links back is useless to any other app that intercepts it.
+  const pkce = parseCodeChallenge(
+    url.searchParams.get("code_challenge"),
+    url.searchParams.get("code_challenge_method"),
+  );
+  if (!pkce.ok) {
+    log.warn("rejected mobile start", { reason: pkce.error });
+    return NextResponse.json({ error: pkce.error }, { status: 400 });
+  }
+
   log.info("mobile oauth start", { redirect });
-  const state = encodeState({ kind: "mobile", redirect, ts: Date.now() });
+  const state = encodeState({
+    kind: "mobile",
+    redirect,
+    codeChallenge: pkce.challenge,
+    ts: Date.now(),
+  });
 
   const params = new URLSearchParams({
     client_id: process.env.STRAVA_CLIENT_ID!,

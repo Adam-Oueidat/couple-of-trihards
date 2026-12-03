@@ -222,7 +222,8 @@ export function NextUpTab({ context }: { context?: string } = {}) {
             you can only obey or ignore. */}
         {!isLead && <p className="mt-2 max-w-3xl text-[13px] leading-snug text-gray-500">{s.why}</p>}
 
-        {s.session && s.session.blocks.length > 0 && (
+        {/* The lead's profile is drawn larger, above this body, as the hero. */}
+        {!isLead && s.session && s.session.blocks.length > 0 && (
           <div className="mt-3">
             <WorkoutProfile
               blocks={s.session.blocks}
@@ -371,21 +372,50 @@ export function NextUpTab({ context }: { context?: string } = {}) {
             </p>
           )}
           {lead && (
-            <div className="grid overflow-hidden rounded-[14px] border border-orange-500/25 bg-gradient-to-br from-gray-800 to-gray-900 to-70% md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-              <div className="min-w-0 p-5">
+            // The Feed's hero: the session's shape, full width and large, is
+            // the first thing read. What to do about it and why sit below.
+            <section
+              aria-label={`Suggested session, ${dayWord}`}
+              className="overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900"
+            >
+              <div className="p-5 sm:p-6">
                 <SuggestionHeader s={lead} large />
-                {suggestionBody(lead, true)}
+                {lead.session && lead.session.blocks.length > 0 && (
+                  <div className="mt-6">
+                    <WorkoutProfile
+                      blocks={lead.session.blocks}
+                      threshold={lead.session.threshold}
+                      name={lead.session.name}
+                      size="hero"
+                    />
+                  </div>
+                )}
               </div>
-              {/* The reason gets its own panel on the pick that leads the
-                  day: it is what lets the athlete agree or argue. */}
-              <div className="flex flex-col gap-3 border-t border-gray-800 bg-gray-950/60 p-5 md:border-l md:border-t-0">
-                <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">
-                  Why this, today
-                </p>
-                <p className="text-[15px] leading-relaxed text-gray-200">{lead.why}</p>
-                {context && <p className="font-data text-[12px] text-gray-500">{context}</p>}
+              <div
+                className={`grid border-t border-gray-800 ${
+                  lead.session ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""
+                }`}
+              >
+                {lead.session && (
+                  <div className="min-w-0 p-5 sm:px-6 [&>:first-child]:mt-0">
+                    {suggestionBody(lead, true)}
+                  </div>
+                )}
+                {/* The reason gets its own panel on the pick that leads the
+                    day: it is what lets the athlete agree or argue. */}
+                <div
+                  className={`flex flex-col gap-3 bg-gray-950/60 p-5 sm:px-6 ${
+                    lead.session ? "border-t border-gray-800 md:border-l md:border-t-0" : ""
+                  }`}
+                >
+                  <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">
+                    Why this, today
+                  </p>
+                  <p className="text-[15px] leading-relaxed text-gray-200">{lead.why}</p>
+                  {context && <p className="font-data text-[12px] text-gray-500">{context}</p>}
+                </div>
               </div>
-            </div>
+            </section>
           )}
 
           {/* Alternatives fold into one row so the day's completed sessions,
@@ -532,15 +562,19 @@ function SuggestionHeader({ s, large = false }: { s: Suggestion; large?: boolean
           )}
         </div>
         <h3
-          className={`mt-2 font-display font-bold uppercase leading-none tracking-wide text-white ${
-            large ? "text-2xl sm:text-3xl" : "text-lg"
+          className={`font-display font-bold uppercase tracking-wide text-white ${
+            large ? "mt-3 text-[2rem] leading-[0.95] sm:text-5xl" : "mt-2 text-lg leading-none"
           }`}
         >
           {s.headline}
         </h3>
       </div>
       {s.session && (
-        <div className="shrink-0 text-right font-data text-[11px] text-gray-500">
+        <div
+          className={`shrink-0 text-right font-data ${
+            large ? "text-[13px] text-gray-400" : "text-[11px] text-gray-500"
+          }`}
+        >
           {formatDuration(s.session.durationMin)}
           {s.session.distanceKm ? ` · ${s.session.distanceKm} km` : ""}
         </div>

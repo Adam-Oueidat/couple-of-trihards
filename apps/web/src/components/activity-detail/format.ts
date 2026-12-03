@@ -142,10 +142,11 @@ export function buildLapPoints(
 // categorical bars are always equal width.
 
 // Shared recharts styling for the detail charts.
-export const axisStyle = { fill: "#9ca3af", fontSize: 11 };
+export const axisStyle = { fill: "var(--text-muted)", fontSize: 11 };
 export const tooltipStyle = {
-  backgroundColor: "#1f2937",
-  border: "1px solid #374151",
+  backgroundColor: "var(--card)",
+  border: "1px solid var(--border-soft)",
+  color: "var(--text-primary)",
   borderRadius: "8px",
   fontSize: "13px",
 };

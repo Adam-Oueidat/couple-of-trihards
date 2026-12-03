@@ -10,11 +10,15 @@ process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 vi.mock("./session", () => ({ getSession: async () => ({}) }));
 
 const refreshCalls: string[] = [];
+// Runs while a refresh is in flight: stands in for another server instance
+// doing its own refresh at the same moment. Throwing makes Strava reject ours.
+let duringRefresh: (() => Promise<void>) | null = null;
 vi.mock("./strava-auth", () => ({
   tokensNeedRefresh: (expiresAt: number) => expiresAt < Math.floor(Date.now() / 1000) + 300,
   refreshStravaTokens: async (refreshToken: string) => {
     refreshCalls.push(refreshToken);
     await new Promise((r) => setTimeout(r, 30));
+    if (duringRefresh) await duringRefresh();
     return {
       access_token: `access-${refreshCalls.length}`,
       refresh_token: `refresh-${refreshCalls.length}`,
@@ -84,5 +88,51 @@ describe("strava token store", () => {
     );
     expect(refreshCalls).toEqual(["old-r"]);
     expect(new Set(tokens)).toEqual(new Set(["access-1"]));
+  });
+
+  it("keeps the other instance's tokens when it saved first (CAS lost)", async () => {
+    const { saveStravaTokens, getValidAccessToken, loadStravaTokens } = await import("./strava-tokens");
+    await saveStravaTokens("u1", { accessToken: "old", refreshToken: "old-r", expiresAt: 0 });
+    refreshCalls.length = 0;
+    duringRefresh = async () => {
+      await saveStravaTokens("u1", { accessToken: "theirs", refreshToken: "theirs-r", expiresAt: 9e9 });
+    };
+    try {
+      expect(await getValidAccessToken("u1")).toBe("theirs");
+    } finally {
+      duringRefresh = null;
+    }
+    expect(await loadStravaTokens("u1")).toEqual({
+      accessToken: "theirs",
+      refreshToken: "theirs-r",
+      expiresAt: 9e9,
+    });
+  });
+
+  it("uses the winner's token when Strava rejects a refresh token another instance spent", async () => {
+    const { saveStravaTokens, getValidAccessToken } = await import("./strava-tokens");
+    await saveStravaTokens("u1", { accessToken: "old", refreshToken: "old-r", expiresAt: 0 });
+    duringRefresh = async () => {
+      await saveStravaTokens("u1", { accessToken: "theirs", refreshToken: "theirs-r", expiresAt: 9e9 });
+      throw new Error("Token refresh failed: invalid refresh_token");
+    };
+    try {
+      expect(await getValidAccessToken("u1")).toBe("theirs");
+    } finally {
+      duringRefresh = null;
+    }
+  });
+
+  it("still fails when Strava rejects and nobody else refreshed", async () => {
+    const { saveStravaTokens, getValidAccessToken } = await import("./strava-tokens");
+    await saveStravaTokens("u1", { accessToken: "old", refreshToken: "old-r", expiresAt: 0 });
+    duringRefresh = async () => {
+      throw new Error("Token refresh failed: invalid refresh_token");
+    };
+    try {
+      await expect(getValidAccessToken("u1")).rejects.toThrow(/invalid refresh_token/);
+    } finally {
+      duringRefresh = null;
+    }
   });
 });

@@ -205,31 +205,59 @@ function coefficientOfVariation(xs: number[]): number | null {
   return Math.sqrt(variance) / m;
 }
 
-/** Below this, a drift figure says more about the warm-up than the athlete. */
-const MIN_DRIFT_SECONDS = 20 * 60;
+// --------------------------------------------------------------------------
+// Aerobic decoupling (Pa:HR for runs, Pw:HR for rides)
+// --------------------------------------------------------------------------
 
 /**
- * Output-per-beat drift between the two halves of a session, in percent.
- * Positive means the second half cost more heartbeats for the same output.
+ * Below this much moving time there is no decoupling figure. Each half has to
+ * be long enough for cardiac drift to show: with ten-minute halves the
+ * warm-up's heart-rate rise dominates the first half and the figure says
+ * more about the warm-up than the athlete. Forty minutes (twenty-minute
+ * halves) is the shortest steady effort where drift is worth quoting.
+ */
+export const DECOUPLING_MIN_SECONDS = 40 * 60;
+
+/**
+ * Heart rate under this is left out. On a steady aerobic effort long enough
+ * to qualify, a reading under 90 is a strap still settling or dropping out,
+ * not the effort — and counting it would flatter the first half.
+ */
+export const DECOUPLING_MIN_HR = 90;
+
+/**
+ * Aerobic decoupling: how much output-per-beat fell from the first half of a
+ * session to the second, in percent. Positive = the second half cost more
+ * heartbeats for the same output. The one calculation behind every
+ * decoupling figure (activity analysis and the stored quality profile).
+ *
+ * Inputs are per-second series (see resampleToSeconds) taken off the same
+ * time stream, so the halves are halves of moving time — irregular sampling
+ * cannot weight one half — and a pause long enough to be dropped there is in
+ * neither half.
+ *
+ * `output` is speed (Pa:HR) or power (Pw:HR). `speed`, when there is a speed
+ * series, marks the seconds the athlete was moving: a second with no speed is
+ * a stop (a traffic light, a shoelace) and is left out entirely, since heart
+ * rate falls while output is zero for a reason that has nothing to do with
+ * fitness. A second at zero watts while still moving is kept: coasting is
+ * part of what a ride cost. For a run, output is speed, so a stopped second
+ * is always left out.
+ *
  * The caller decides whether the effort was steady enough for this to mean
  * anything; an interval session drifts by construction.
- *
- * Deliberately not shared with aerobicDecoupling (quality.ts), which answers
- * the same question for runs: that one skips samples with no speed (a stop
- * is not running) and drops heart rate under 90, while this keeps zero-watt
- * samples (coasting is part of what the ride cost) and drops under 60. Both
- * are pinned by tests; merging them would change one sport's numbers.
  */
-export function outputHrDrift(output: number[], hr: number[]): number | null {
-  const n = Math.min(output.length, hr.length);
-  if (n < MIN_DRIFT_SECONDS) return null;
+export function outputHrDecoupling(output: number[], hr: number[], speed?: number[]): number | null {
+  const n = Math.min(output.length, hr.length, speed?.length ?? Infinity);
+  if (n < DECOUPLING_MIN_SECONDS) return null;
   const mid = Math.floor(n / 2);
   const ratio = (from: number, to: number): number | null => {
     let out = 0;
     let beats = 0;
     for (let i = from; i < to; i++) {
-      if (!hr[i] || hr[i] < 60) continue;
-      out += output[i];
+      if (!hr[i] || hr[i] < DECOUPLING_MIN_HR) continue;
+      if (speed && !(speed[i] > 0)) continue;
+      out += output[i] ?? 0;
       beats += hr[i];
     }
     return beats > 0 && out > 0 ? out / beats : null;
@@ -270,6 +298,8 @@ export function rideMetrics(
   const watts = time && rawWatts ? resampleToSeconds(time, rawWatts) : [];
   const cadence = time && rawCadence ? resampleToSeconds(time, rawCadence) : [];
   const hr = time && rawHr ? resampleToSeconds(time, rawHr) : [];
+  const rawVel = streams?.velocity_smooth?.data;
+  const vel = time && rawVel ? resampleToSeconds(time, rawVel) : [];
 
   const hasPowerStream = watts.length > 0;
   const avgPower = hasPowerStream ? mean(watts) : (activity.average_watts ?? null);
@@ -321,7 +351,9 @@ export function rideMetrics(
 
   const steady = variabilityIndex !== null && variabilityIndex <= STEADY_RIDE_VI;
   const decouplingPct =
-    hasPowerStream && hr.length > 0 && steady ? outputHrDrift(watts, hr) : null;
+    hasPowerStream && hr.length > 0 && steady
+      ? outputHrDecoupling(watts, hr, vel.length > 0 ? vel : undefined)
+      : null;
 
   const powerSource =
     avgPower == null ? null : activity.device_watts === false ? "estimated" : "meter";
@@ -520,7 +552,7 @@ export function runMetrics(
   const hr = time && rawHr ? resampleToSeconds(time, rawHr) : [];
   const cv = coefficientOfVariation(vel.filter((v) => v > 0));
   const steady = cv !== null && cv < STEADY_RUN_SPEED_CV;
-  const decouplingPct = vel.length > 0 && hr.length > 0 && steady ? outputHrDrift(vel, hr) : null;
+  const decouplingPct = vel.length > 0 && hr.length > 0 && steady ? outputHrDecoupling(vel, hr, vel) : null;
 
   return {
     kind: "run",

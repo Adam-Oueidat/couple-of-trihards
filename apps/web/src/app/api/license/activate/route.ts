@@ -1,7 +1,6 @@
-import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { anonLimiter, createLogger } from "@trihards/core";
-import { getDb, licenses, users } from "@trihards/db";
+import { claimLicense, getDb } from "@trihards/db";
 import { isAuthFailure, requireUserId } from "@/lib/auth";
 import { clientIp, withLimit } from "@/lib/api";
 import { KEY_RE, hashLicenseKey } from "@/lib/license-key";
@@ -21,38 +20,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid key format" }, { status: 400 });
   }
 
-  const db = getDb();
-
-  // A second key would be claimed (and burned) while the first stays bound,
-  // leaving the athlete with two licences and one wasted key.
-  const [existing] = await db
-    .select({ id: licenses.id })
-    .from(licenses)
-    .where(and(eq(licenses.boundUserId, auth.userId), isNull(licenses.revokedAt)));
-  if (existing) {
+  // One atomic claim: the key must still be unbound AND the athlete must hold
+  // no live licence, both checked under the write lock (see claimLicense), so
+  // two simultaneous requests can neither share a key nor burn a second one.
+  const result = await claimLicense(getDb(), auth.userId, hashLicenseKey(key));
+  if (!result.ok && result.reason === "already_licensed") {
     log.info("license activation skipped, already licensed", { userId: auth.userId });
     return NextResponse.json(
       { error: "This account already has an active license.", reason: "already_licensed" },
       { status: 409 },
     );
   }
-
-  const now = Math.floor(Date.now() / 1000);
-  // Clear expires_at on claim — bound keys are permanent.
-  const [claimed] = await db
-    .update(licenses)
-    .set({ boundUserId: auth.userId, expiresAt: null })
-    .where(
-      and(
-        eq(licenses.keyHash, hashLicenseKey(key)),
-        isNull(licenses.boundUserId),
-        isNull(licenses.revokedAt),
-        or(isNull(licenses.expiresAt), gt(licenses.expiresAt, now)),
-      ),
-    )
-    .returning({ id: licenses.id });
-
-  if (!claimed) {
+  if (!result.ok) {
     log.warn("license claim failed", { userId: auth.userId });
     return NextResponse.json(
       { error: "invalid, expired, or already-used key" },
@@ -60,11 +39,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  await db
-    .update(users)
-    .set({ licenseId: claimed.id })
-    .where(eq(users.id, auth.userId));
-
-  log.info("license activated", { userId: auth.userId, licenseId: claimed.id });
+  log.info("license activated", { userId: auth.userId, licenseId: result.licenseId });
   return NextResponse.json({ ok: true });
 }

@@ -1,5 +1,5 @@
-import { and, desc, eq } from "drizzle-orm";
-import { getDb, trainingPlans, type TrainingPlanRow } from "@trihards/db";
+import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { getDb, trainingPlans, type Db, type TrainingPlanRow } from "@trihards/db";
 import {
   buildTrainingPlan,
   createLogger,
@@ -42,7 +42,7 @@ function rowToRawPlan(row: TrainingPlanRow): RawTrainingPlan {
   };
 }
 
-function rowToSummary(row: TrainingPlanRow, isActive: boolean): PlanSummary {
+export function rowToSummary(row: TrainingPlanRow, isActive: boolean): PlanSummary {
   return {
     id: row.id,
     name: row.name,
@@ -214,27 +214,62 @@ export async function saveTrainingPlan(
   input: unknown,
 ): Promise<PlanSummary> {
   const raw = parseRawTrainingPlan(input);
-  const db = getDb();
-  const [row] = await db
-    .insert(trainingPlans)
-    .values({
-      id: crypto.randomUUID(),
-      userId,
-      name: raw.name,
-      source: raw.source,
-      discipline: raw.discipline as "swim" | "ride" | "run" | "multi",
-      startDate: raw.startDate,
-      raceDate: raw.raceDate,
-      raceName: raw.raceName,
-      sessions: raw.sessions,
-    })
-    .returning();
+  const [row] = await trainingPlanInsert(getDb(), trainingPlanRow(userId, raw)).returning();
   log.info("training plan saved", {
     userId,
     planId: row.id,
     sessions: raw.sessions.length,
   });
   return rowToSummary(row, true);
+}
+
+/** Every column of a training_plans row, filled in. */
+export type TrainingPlanInsert = Required<typeof trainingPlans.$inferInsert>;
+
+/**
+ * The one row a validated plan is stored as. Every column is filled here —
+ * the id and the timestamp too — so the same row can go through a plain
+ * insert (`trainingPlanInsert`) or a guarded one (`trainingPlanInsertIf`).
+ * Callers that write plans in their own `db.batch` build the row here rather
+ * than keeping a copy of its shape (see plan-drafts.ts).
+ */
+export function trainingPlanRow(
+  userId: string,
+  raw: RawTrainingPlan,
+  id: string = crypto.randomUUID(),
+  createdAt: number = Math.floor(Date.now() / 1000),
+): TrainingPlanInsert {
+  return {
+    id,
+    userId,
+    name: raw.name,
+    source: raw.source,
+    discipline: raw.discipline as "swim" | "ride" | "run" | "multi",
+    startDate: raw.startDate,
+    raceDate: raw.raceDate,
+    raceName: raw.raceName,
+    sessions: raw.sessions,
+    createdAt,
+  };
+}
+
+/** Inserts a plan row, as a statement for a batch or to await. */
+export function trainingPlanInsert(db: Db, row: TrainingPlanInsert) {
+  return db.insert(trainingPlans).values(row);
+}
+
+/**
+ * Inserts a plan row only when `condition` holds, checked in the same
+ * statement (`insert … select … where`), so a batch can make the insert
+ * depend on another row's state. The values are bound through each column,
+ * in the table's column order, so they are encoded exactly as `.values()`
+ * would encode them (the sessions as JSON).
+ */
+export function trainingPlanInsertIf(db: Db, row: TrainingPlanInsert, condition: SQL) {
+  const values = Object.entries(getTableColumns(trainingPlans)).map(([key, column]) =>
+    sql.param(row[key as keyof TrainingPlanInsert], column),
+  );
+  return db.insert(trainingPlans).select(sql`select ${sql.join(values, sql`, `)} where ${condition}`);
 }
 
 export interface StoredPlan {
@@ -263,11 +298,19 @@ export async function getAdjustablePlans(
 
 /** Replaces a plan's sessions (and its discipline, which can become "multi"). */
 export async function replacePlanSessions(userId: string, planId: string, raw: RawTrainingPlan): Promise<void> {
-  const next = parseRawTrainingPlan(raw);
-  await getDb()
+  await planSessionsUpdate(getDb(), userId, planId, parseRawTrainingPlan(raw));
+}
+
+/**
+ * The write behind replacePlanSessions, as a statement for a batch: `raw`
+ * must already be validated. `condition`, when given, is ANDed into the
+ * WHERE, so the rewrite only lands while it holds (see plan-adjustments.ts).
+ */
+export function planSessionsUpdate(db: Db, userId: string, planId: string, raw: RawTrainingPlan, condition?: SQL) {
+  return db
     .update(trainingPlans)
-    .set({ sessions: next.sessions, discipline: next.discipline as "swim" | "ride" | "run" | "multi" })
-    .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)));
+    .set({ sessions: raw.sessions, discipline: raw.discipline as "swim" | "ride" | "run" | "multi" })
+    .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId), condition));
 }
 
 export async function deleteTrainingPlan(

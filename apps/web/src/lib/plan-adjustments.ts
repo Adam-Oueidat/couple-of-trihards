@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { after } from "next/server";
-import { getDb, planAdjustments, trainingPlans, type PlanAdjustmentRow } from "@trihards/db";
+import { getDb, planAdjustments, type PlanAdjustmentRow } from "@trihards/db";
 import {
   applyAdjustment,
   buildTrainingPlan,
@@ -21,7 +21,7 @@ import {
   type RawTrainingPlan,
 } from "@trihards/core";
 import { getRecentActivities, type StravaIdentity } from "./strava";
-import { getAdjustablePlans, type StoredPlan } from "./training-plans";
+import { getAdjustablePlans, planSessionsUpdate, type StoredPlan } from "./training-plans";
 import { UserFacingError } from "./user-facing-error";
 import { getOverrides } from "./plan-overrides";
 import { getWorkouts } from "./workouts";
@@ -399,13 +399,8 @@ async function claimWithPlanWrites(
     eq(planAdjustments.status, from),
   )!;
   const stillFrom = exists(db.select({ one: sql`1` }).from(planAdjustments).where(isFrom));
-  const planWrites = writes.map(({ planId, raw }) =>
-    // The same write as replacePlanSessions, made conditional.
-    db
-      .update(trainingPlans)
-      .set({ sessions: raw.sessions, discipline: raw.discipline as "swim" | "ride" | "run" | "multi" })
-      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId), stillFrom)),
-  );
+  // The same write as replacePlanSessions, made conditional.
+  const planWrites = writes.map(({ planId, raw }) => planSessionsUpdate(db, userId, planId, raw, stillFrom));
   const claim = db
     .update(planAdjustments)
     .set({ ...patch, updatedAt: Math.floor(Date.now() / 1000) })

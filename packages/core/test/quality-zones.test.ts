@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aerobicDecoupling,
   bucketHistogram,
   buildHrHistogram,
   hrZone,
@@ -228,5 +229,37 @@ describe("sumHistograms", () => {
     const sum = sumHistograms([a, b]);
     expect(sum[10]).toBe(12);
     expect(sum[20]).toBe(3);
+  });
+});
+
+// The stored profile's decoupling is the activity analysis's figure (#116);
+// this function only adds whether the run was steady and aerobic enough to
+// act on.
+describe("aerobicDecoupling", () => {
+  const model = resolveZoneModel(REAL_ZONES, 200);
+  const seconds = (n: number) => Array.from({ length: n }, (_, i) => i);
+  const streams = (n: number, vel: (t: number) => number, hr: (t: number) => number): StreamSet =>
+    ({
+      time: { data: seconds(n) },
+      velocity_smooth: { data: seconds(n).map(vel) },
+      heartrate: { data: seconds(n).map(hr) },
+    }) as unknown as StreamSet;
+
+  it("quotes a steady easy run's drift and marks it eligible", () => {
+    const d = aerobicDecoupling(streams(3601, () => 3, (t) => (t < 1800 ? 140 : 147)), model);
+    expect(d).toEqual({ pct: 4.8, eligible: true });
+  });
+
+  it("marks intervals ineligible", () => {
+    const d = aerobicDecoupling(
+      streams(3601, (t) => (Math.floor(t / 120) % 2 === 0 ? 2.5 : 4.5), () => 150),
+      model,
+    );
+    expect(d?.eligible).toBe(false);
+  });
+
+  it("has no figure for a run under forty minutes", () => {
+    // Was a figure marked ineligible; now none, the same as the analysis.
+    expect(aerobicDecoupling(streams(30 * 60, () => 3, () => 140), model)).toBeNull();
   });
 });

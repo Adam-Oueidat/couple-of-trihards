@@ -1,5 +1,5 @@
 /**
- * The mobile app's deep-link scheme, used to hand the bearer token back after
+ * The mobile app's deep-link scheme, used to hand the one-time login code back after
  * Strava OAuth. `trilog` matches the product name, the ECR repository, and the
  * deployed artifact; the older `trihard` spelling survives only in internal
  * cookie and MIME names, which are invisible to users.

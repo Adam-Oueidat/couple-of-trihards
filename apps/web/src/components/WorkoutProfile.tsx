@@ -25,7 +25,8 @@ import {
  * recharts chunk.
  */
 
-const H = 96;
+/** Chart height: an inline profile, and the taller Next Up hero (phone, wider). */
+const HEIGHT = { inline: 96, hero: [132, 184] } as const;
 /** Headroom above the tallest block, as a fraction of threshold. */
 const Y_MAX_FLOOR = 1.3;
 /** Blocks are separated by a gap of surface rather than drawn with a stroke. */
@@ -114,15 +115,21 @@ export function WorkoutProfile({
   blocks,
   threshold,
   name,
+  size = "inline",
 }: {
   blocks: WorkoutBlock[];
   threshold: ThresholdAnchor;
   name: string;
+  /** "hero" is the Feed's lead suggestion: taller, with a heavier threshold line. */
+  size?: "inline" | "hero";
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
 
   if (blocks.length === 0) return null;
+
+  const hero = size === "hero";
+  const H = hero ? HEIGHT.hero[width > 0 && width < 560 ? 0 : 1] : HEIGHT.inline;
 
   const totalSec = totalSeconds(blocks);
   const yMax = Math.max(
@@ -208,14 +215,26 @@ export function WorkoutProfile({
             })}
 
             <line x1={0} x2={width} y1={H - 0.5} y2={H - 0.5} stroke="var(--chart-grid)" />
+            {/* The threshold, painted like a course marking: a dashed accent
+                line on a surface-coloured halo, so it stays readable where it
+                crosses an amber or red block. */}
             <line
               x1={0}
               x2={width}
               y1={thresholdY}
               y2={thresholdY}
-              stroke="var(--text-muted)"
-              strokeDasharray="4 4"
-              strokeWidth={1}
+              stroke="var(--card)"
+              strokeOpacity={0.85}
+              strokeWidth={hero ? 6 : 4}
+            />
+            <line
+              x1={0}
+              x2={width}
+              y1={thresholdY}
+              y2={thresholdY}
+              stroke="var(--accent)"
+              strokeDasharray={hero ? "10 6" : "6 4"}
+              strokeWidth={hero ? 2 : 1.5}
             />
           </svg>
         )}
@@ -223,8 +242,10 @@ export function WorkoutProfile({
         {/* Labelled on the left, where every session is still warming up and
             the line runs clear of the blocks. */}
         <span
-          className="pointer-events-none absolute left-0 font-data text-[10px] uppercase tracking-wider text-gray-500"
-          style={{ top: thresholdY - 15 }}
+          className={`pointer-events-none absolute left-0 font-data uppercase tracking-wider text-orange-500 ${
+            hero ? "text-[11px]" : "text-[10px]"
+          }`}
+          style={{ top: thresholdY - (hero ? 18 : 15) }}
         >
           {thresholdLabel(threshold)}
         </span>

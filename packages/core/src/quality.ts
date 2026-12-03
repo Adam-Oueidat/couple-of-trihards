@@ -1,5 +1,6 @@
 import { Discipline, Lap, StravaActivity, StreamSet, AthleteZones } from "./types/strava";
 import { getDiscipline, getWeekStart, isEnduranceDiscipline } from "./training";
+import { DECOUPLING_MIN_HR, outputHrDecoupling, resampleToSeconds } from "./activity-metrics";
 
 /**
  * Training *quality* primitives — heart rate, pace and session structure.
@@ -258,14 +259,6 @@ export function sumHistograms(hists: number[][]): number[] {
 // Aerobic decoupling
 // ---------------------------------------------------------------------------
 
-/**
- * Heart-rate samples under this are left out of decoupling. Kept at the old
- * histogram floor on purpose: in a steady 40-minute run anything below 90 is
- * a strap still settling, and counting it would flatter the first half.
- */
-const DECOUPLING_MIN_HR = 90;
-/** Minimum steady running time before a decoupling figure means anything. */
-const DECOUPLING_MIN_SECONDS = 40 * 60;
 /** Above this coefficient of variation in speed the effort was not steady. */
 const DECOUPLING_MAX_SPEED_CV = 0.15;
 
@@ -276,43 +269,27 @@ export interface Decoupling {
 }
 
 /**
- * Aerobic decoupling: how much speed-per-beat fell across a session.
+ * Aerobic decoupling (Pa:HR) of a session, for the stored quality profile.
+ * The figure is outputHrDecoupling's (activity-metrics.ts), the same one the
+ * activity analysis shows, so one run never carries two numbers; null when
+ * there is none (under DECOUPLING_MIN_SECONDS of moving time, no speed or
+ * heart rate).
  *
  * Only meaningful on a steady aerobic effort. An interval session "decouples"
  * by construction, because its second half contains different work — so this
  * returns a figure marked ineligible rather than a number the athlete would be
  * right to distrust and wrong to act on.
  */
-export function aerobicDecoupling(
-  streams: StreamSet,
-  model: ZoneModel,
-  opts: { minSeconds?: number } = {},
-): Decoupling | null {
-  const hr = streams.heartrate?.data;
+export function aerobicDecoupling(streams: StreamSet, model: ZoneModel): Decoupling | null {
   const time = streams.time?.data;
-  const vel = streams.velocity_smooth?.data;
-  if (!hr || !time || !vel || hr.length < 60) return null;
+  const rawHr = streams.heartrate?.data;
+  const rawVel = streams.velocity_smooth?.data;
+  if (!time || !rawHr || !rawVel) return null;
+  const hr = resampleToSeconds(time, rawHr);
+  const vel = resampleToSeconds(time, rawVel);
 
-  const duration = time[time.length - 1] - time[0];
-  if (duration <= 0) return null;
-
-  const mid = Math.floor(hr.length / 2);
-  const ef = (from: number, to: number): number | null => {
-    let speed = 0;
-    let beats = 0;
-    let n = 0;
-    for (let i = from; i < to; i++) {
-      if (!hr[i] || hr[i] < DECOUPLING_MIN_HR || !vel[i]) continue;
-      speed += vel[i];
-      beats += hr[i];
-      n++;
-    }
-    return n > 0 ? speed / n / (beats / n) : null;
-  };
-
-  const first = ef(0, mid);
-  const second = ef(mid, hr.length);
-  if (first === null || second === null || first === 0) return null;
+  const pct = outputHrDecoupling(vel, hr, vel);
+  if (pct === null) return null;
 
   // Steadiness: an interval session's speed varies far more than a long run's.
   const speeds = vel.filter((v) => v > 0);
@@ -321,17 +298,13 @@ export function aerobicDecoupling(
     speeds.reduce((sum, v) => sum + (v - mean) ** 2, 0) / Math.max(1, speeds.length);
   const cv = mean > 0 ? Math.sqrt(variance) / mean : 1;
 
-  const meanHr = hr.filter((h) => h >= DECOUPLING_MIN_HR);
+  const counted = hr.filter((h) => h >= DECOUPLING_MIN_HR);
   const avgHr =
-    meanHr.length > 0 ? meanHr.reduce((a, b) => a + b, 0) / meanHr.length : Infinity;
+    counted.length > 0 ? counted.reduce((a, b) => a + b, 0) / counted.length : Infinity;
 
-  const eligible =
-    duration >= (opts.minSeconds ?? DECOUPLING_MIN_SECONDS) &&
-    cv < DECOUPLING_MAX_SPEED_CV &&
-    model.source !== "none" &&
-    avgHr <= model.floors[2];
+  const eligible = cv < DECOUPLING_MAX_SPEED_CV && model.source !== "none" && avgHr <= model.floors[2];
 
-  return { pct: Math.round(((first - second) / first) * 1000) / 10, eligible };
+  return { pct, eligible };
 }
 
 // ---------------------------------------------------------------------------

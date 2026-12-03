@@ -13,9 +13,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Condensed, technical display face — used for the wordmark, the form
-// verdict, big numerics, and section eyebrows. Reads like an
-// instrument-panel readout, which suits a training cockpit.
+// Condensed display face: the heavy, narrow numerals of a race bib or a
+// finish-line timing board. Kept for the wordmark, page titles, the Next Up
+// hero headline and the form verdict; small eyebrows use it at 13px. Geist
+// (body) and Geist Mono (measured values) stay quiet around it.
 const sairaCondensed = Saira_Condensed({
   variable: "--font-display",
   weight: ["500", "600", "700"],

@@ -1,51 +1,68 @@
 @import "tailwindcss";
 
 /* ---------- Palette ----------
-   Light: warm paper + terracotta — like a vintage running journal
-   Dark : midnight slate + coral + cream — distinctive but readable
-   Disciplines stay semantic and consistent across themes:
-   run=green, ride=blue, swim=cyan/teal — kept distinct from the heart-rate red.
+   One idea across both themes: race morning. The course is marked out in
+   marshal's spray paint (the fluoro-pink arrows, mount line and turnaround
+   dots on the tarmac), and that paint is the accent in both modes. The
+   signature that carries it is the dashed threshold line on the Next Up
+   workout profile: the line every session is drawn against.
+
+   Light: "Tyvek and concrete" — race-bib white cards on cool concrete, asphalt
+          ink, course-paint magenta.
+   Dark : "Espresso" — the warm dark earth tones and cream type are kept; the
+          accent becomes the same course paint, lifted to fluoro.
+
+   Why magenta: every other hue already means something here. Run/ride/swim/
+   strength are green/blue/cyan/violet, the HR zones ramp grey→blue→green→
+   amber→red, and --err/--warn are red/amber. The old terracotta sat between
+   --err and --warn; magenta is the one free slot (OKLab ΔE ≥ 13 from --err
+   and --strength in both themes).
+
+   Disciplines stay semantic in both themes (run=green, ride=blue, swim=cyan,
+   strength=violet) and are kept apart from the zone ramp: in light they are
+   deep inks (≥4.5:1 as text on every surface) while the zones are mid-tone
+   fills (≥3:1 on --card, where they are drawn).
 */
 :root {
-  --page: #f5eddb;
-  --card: #fffaef;
-  --inset: #ece2cc;
-  --border-soft: #ddd0b3;
+  --page: #e9ebec; /* concrete */
+  --card: #fbfcfc; /* Tyvek bib */
+  --inset: #dfe2e4;
+  --border-soft: #c9ced2;
 
-  --text-primary: #1a1410;
-  --text-secondary: #3a3128;
-  --text-muted: #6b6253;
-  --text-faint: #8a7c66; /* 3.9:1 on --card, 3.5:1 on --page */
+  --text-primary: #14181d; /* asphalt */
+  --text-secondary: #2f363e;
+  --text-muted: #525b64; /* 5.3:1 on --inset */
+  --text-faint: #707983; /* 3.4:1 on --inset, 3.7:1 on --page */
 
-  --accent: #c54f25;
-  --accent-hover: #a8401a;
-  --accent-soft: #c54f2526;
-  --accent-fg: #ffffff;
+  --accent: #b0127f; /* course paint */
+  --accent-hover: #8e0c66;
+  --accent-soft: #b0127f26;
+  --accent-fg: #ffffff; /* 6.5:1 on --accent */
 
-  --run: #4d7c0f;
-  --ride: #1d4ed8;
-  --swim: #008a7e; /* chroma-floor pass; was #0e7a72 */
-  --strength: #7e3fb8;
+  --run: #4a6c0a;
+  --ride: #1e44c8;
+  --swim: #006a7f;
+  --strength: #7139c0;
 
   /* Heart-rate zones: a cool→hot intensity ramp, independent of the discipline
      colors above so the scale reads as its own sequence (Z1 easy → Z5 max). */
-  --zone-1: #64748b; /* recovery — slate */
-  --zone-2: #2563eb; /* endurance — blue */
-  --zone-3: #059669; /* tempo — emerald */
-  --zone-4: #d97706; /* threshold — amber */
+  --zone-1: #808a96; /* recovery — grey */
+  --zone-2: #3b82f6; /* endurance — blue */
+  --zone-3: #0f9a6e; /* tempo — green */
+  --zone-4: #d27406; /* threshold — amber */
   --zone-5: #dc2626; /* VO2 / max — red */
 
   --err: #b91c1c;
-  --warn: #b45309;
-  --ok: #15803d;
+  --warn: #a34a06;
+  --ok: #137036;
 
-  --chart-grid: #d4c6a8;
+  --chart-grid: #cdd2d6;
 }
 
 .dark {
-  /* Espresso night: warm dark earth tones with amber-gold accent. Disciplines
-     follow the canonical scheme — run=lime-green, ride=blue, swim=teal — kept
-     clearly distinct from the heart-rate red (--err). */
+  /* Espresso night: warm dark earth tones and cream type, with the course
+     paint at full fluoro. Disciplines keep their canonical hues, lifted for
+     the dark ground; swim is cyan so it stays clear of the Z3 green. */
   --page: #14100b;
   --card: #1e1812;
   --inset: #29211a;
@@ -54,24 +71,24 @@
   --text-primary: #f4ead6;
   --text-secondary: #ccbf9c;
   --text-muted: #9a8c6e; /* 5.3:1 on --card, 4.8:1 on --inset */
-  --text-faint: #786a50; /* 3.3:1 on --card: helper text stays legible */
+  --text-faint: #7c6e54; /* 3.2:1 on --inset: helper text stays legible */
 
-  --accent: #f4a261;
-  --accent-hover: #fab578;
-  --accent-soft: #f4a26126;
-  --accent-fg: #14100b;
+  --accent: #ff66cc; /* course paint, fluoro */
+  --accent-hover: #ff8fd8;
+  --accent-soft: #ff66cc26;
+  --accent-fg: #14100b; /* 7.2:1 on --accent */
 
   --run: #bef264;
   --ride: #60a5fa;
-  --swim: #2dd4bf;
+  --swim: #38d0f0;
   --strength: #c084fc;
 
-  /* Heart-rate zones: cool→hot ramp, independent of the discipline colors
-     above so Z2 can't drift into Z5's red. Z2 uses a deeper electric blue
-     than --ride (#60a5fa) so the zone scale owns its identity. */
-  --zone-1: #94a3b8; /* recovery — slate */
-  --zone-2: #3b82f6; /* endurance — blue */
-  --zone-3: #34d399; /* tempo — emerald */
+  /* Heart-rate zones: cool→hot ramp, independent of the discipline colors.
+     Z1 is a warm grey to sit in the espresso ground; Z2 is a deeper blue than
+     --ride (#60a5fa) so the zone scale owns its identity. */
+  --zone-1: #a39d92; /* recovery — grey */
+  --zone-2: #2f74ec; /* endurance — blue */
+  --zone-3: #34d399; /* tempo — green */
   --zone-4: #fbbf24; /* threshold — amber */
   --zone-5: #f87171; /* VO2 / max — red */
 
@@ -82,6 +99,10 @@
   --chart-grid: #382d22;
 }
 
+/* The theme is a class on <html>, set before first paint by the inline script
+   in layout.tsx; `dark:` utilities must follow it, not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ---------- Tailwind token overrides ----------
    We remap the gray scale + a handful of named colors so existing
    classes like `bg-gray-900`, `text-orange-500`, `bg-green-500/15`
@@ -91,6 +112,11 @@
    stays "page background", `bg-gray-900` stays "card surface", etc.
 */
 @theme inline {
+  /* Body and data faces from next/font (layout.tsx). Without these the body
+     falls back to Tailwind's system stack and Geist is never used. */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
   --color-gray-950: var(--page);
   --color-gray-900: var(--card);
   --color-gray-800: var(--inset);
@@ -107,7 +133,7 @@
   --color-white: var(--text-primary);
 
   /* Accent (was orange). `text-accent-fg` is the foreground for anything
-     filled with the accent: white on terracotta, espresso on amber. Never put
+     filled with the accent: white on magenta, espresso on fluoro pink. Never put
      `text-white` (= primary text) on an accent fill — it is cream in dark. */
   --color-accent-fg: var(--accent-fg);
   --color-orange-600: var(--accent-hover);
@@ -201,10 +227,42 @@ body {
   animation: gauge-travel 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------- Threshold motif ----------
+   The landing page draws a session the way Next Up does: blocks rise from the
+   time axis, in order, toward the painted threshold line. Once, on load. */
+@keyframes block-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.block-rise {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: block-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-rise,
-  .gauge-marker {
+  .gauge-marker,
+  .block-rise {
     animation: none;
+  }
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Keyboard focus ----------
+   One visible ring for everything a keyboard can reach, in the course-paint
+   accent. In the base layer so a component's own focus-visible utility still
+   wins where it draws something better. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 

@@ -39,7 +39,22 @@ export interface ConversationMeta {
   id: string;
   startedAt: number;
   lastMessageAt: number;
+  // The recap. Read it through recapOf: rows from before the claim columns
+  // existed may hold a legacy marker here instead.
   summary: string | null;
+  summaryClaimedAt: number | null;
+  learnedAt: number | null;
+}
+
+function toMeta(row: typeof conversations.$inferSelect): ConversationMeta {
+  return {
+    id: row.id,
+    startedAt: row.startedAt,
+    lastMessageAt: row.lastMessageAt,
+    summary: row.summary,
+    summaryClaimedAt: row.summaryClaimedAt,
+    learnedAt: row.learnedAt,
+  };
 }
 
 export async function getLatestConversation(
@@ -53,12 +68,7 @@ export async function getLatestConversation(
     .orderBy(desc(conversations.lastMessageAt))
     .limit(1);
   if (!latest) return null;
-  return {
-    id: latest.id,
-    startedAt: latest.startedAt,
-    lastMessageAt: latest.lastMessageAt,
-    summary: latest.summary,
-  };
+  return toMeta(latest);
 }
 
 export async function getConversation(
@@ -76,12 +86,7 @@ export async function getConversation(
       ),
     );
   if (!row) return null;
-  return {
-    id: row.id,
-    startedAt: row.startedAt,
-    lastMessageAt: row.lastMessageAt,
-    summary: row.summary,
-  };
+  return toMeta(row);
 }
 
 export async function setConversationSummary(
@@ -101,13 +106,27 @@ export async function setConversationSummary(
     );
 }
 
-// While a finished chat is being summarised, its summary column holds a marker
-// instead of a recap, so two requests recalling the memory at once cannot both
-// summarise it (and both hand the transcript to learnFromAthlete). A marker is
-// never a recap: read the column through recapOf.
-//   claim:<unix>:<0|1>  someone is summarising it; 1 = its notes are already learned
-//   learned             its notes are learned, the recap still to write
-const MARKER_PREFIX = "@@trilog-memory:";
+// While a finished chat is being summarised it carries `summary_claimed_at`,
+// so two requests recalling the memory at once cannot both summarise it (and
+// both hand the transcript to learnFromAthlete). `learned_at` records that its
+// standing notes were read, so a recap that keeps failing is retried without
+// reading the chat for notes again.
+//
+// Before those columns existed the same state was written into `summary` as a
+// marker string. Old rows may still hold one; such a summary is never a recap,
+// and the next claim clears it.
+//   @@trilog-memory:claim:<unix>:<0|1>  claimed; 1 = notes already learned
+//   @@trilog-memory:learned             notes learned, recap still to write
+const LEGACY_MARKER_PREFIX = "@@trilog-memory:";
+
+function legacyMarker(summary: string | null): { claimedAt: number | null; learned: boolean } | null {
+  if (!summary?.startsWith(LEGACY_MARKER_PREFIX)) return null;
+  const claim = /^claim:(\d+):([01])$/.exec(summary.slice(LEGACY_MARKER_PREFIX.length));
+  if (claim) return { claimedAt: Number(claim[1]), learned: claim[2] === "1" };
+  // "learned", or a marker this code does not know: treat as learned, so it is
+  // never quoted as a recap and never re-learned.
+  return { claimedAt: null, learned: true };
+}
 
 export type SummaryState =
   | { kind: "none" }
@@ -115,46 +134,81 @@ export type SummaryState =
   | { kind: "claimed"; at: number; learned: boolean }
   | { kind: "learned" };
 
-export function summaryState(summary: string | null): SummaryState {
-  if (!summary) return { kind: "none" };
-  if (!summary.startsWith(MARKER_PREFIX)) return { kind: "recap", text: summary };
-  const rest = summary.slice(MARKER_PREFIX.length);
-  const claim = /^claim:(\d+):([01])$/.exec(rest);
-  if (claim) return { kind: "claimed", at: Number(claim[1]), learned: claim[2] === "1" };
-  // "learned", or a marker this code does not know: treat as learned, so it is
-  // never quoted as a recap and never re-learned.
-  return { kind: "learned" };
+export function summaryState(
+  c: Pick<ConversationMeta, "summary" | "summaryClaimedAt" | "learnedAt">,
+): SummaryState {
+  const recap = recapOf(c.summary);
+  if (recap !== null) return { kind: "recap", text: recap };
+  const legacy = legacyMarker(c.summary);
+  const learned = c.learnedAt !== null || (legacy?.learned ?? false);
+  const claimedAt = c.summaryClaimedAt ?? legacy?.claimedAt ?? null;
+  if (claimedAt !== null) return { kind: "claimed", at: claimedAt, learned };
+  return learned ? { kind: "learned" } : { kind: "none" };
 }
 
-/** The stored recap, or null while there is none (including while one is being written). */
+/** The stored recap, or null while there is none (including a legacy marker). */
 export function recapOf(summary: string | null): string | null {
-  const state = summaryState(summary);
-  return state.kind === "recap" ? state.text : null;
+  if (!summary || summary.startsWith(LEGACY_MARKER_PREFIX)) return null;
+  return summary;
 }
-
-export const claimMarker = (at: number, learned: boolean) => `${MARKER_PREFIX}claim:${at}:${learned ? 1 : 0}`;
-export const LEARNED_MARKER = `${MARKER_PREFIX}learned`;
 
 /**
- * Sets the summary column to `next` only if it still holds `expected`, so a
- * claim, its release and the recap that replaces it are each taken by exactly
- * one caller. True when this call wrote it.
+ * Claims the chat for summarising at `at`, only if its row still holds exactly
+ * what `seen` was read with, so a claim (or a takeover of a stale one) is taken
+ * by exactly one caller. Clears a legacy marker, carrying its "learned" over.
+ * True when this call took it.
  */
-export async function compareAndSetSummary(
+export async function claimSummary(
   userId: string,
-  conversationId: string,
-  expected: string | null,
-  next: string | null,
+  seen: ConversationMeta,
+  at: number,
 ): Promise<boolean> {
+  const legacy = legacyMarker(seen.summary);
   const rows = await getDb()
     .update(conversations)
-    .set({ summary: next })
+    .set({
+      summaryClaimedAt: at,
+      ...(legacy ? { summary: null } : {}),
+      ...(legacy?.learned && seen.learnedAt === null ? { learnedAt: at } : {}),
+    })
+    .where(
+      and(
+        eq(conversations.id, seen.id),
+        eq(conversations.userId, userId),
+        // IS, not =, so a null matches a null column.
+        sql`${conversations.summary} IS ${seen.summary}`,
+        sql`${conversations.summaryClaimedAt} IS ${seen.summaryClaimedAt}`,
+      ),
+    )
+    .returning({ id: conversations.id });
+  return rows.length > 0;
+}
+
+/**
+ * Releases the claim taken at `claimedAt`, storing the recap when there is one
+ * and recording that the notes were learned. Only the holder of that claim can
+ * release it: a claim taken over after going stale makes this a no-op. True
+ * when this call wrote it.
+ */
+export async function releaseSummaryClaim(
+  userId: string,
+  conversationId: string,
+  claimedAt: number,
+  result: { recap: string | null; learned: boolean },
+): Promise<boolean> {
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await getDb()
+    .update(conversations)
+    .set({
+      summaryClaimedAt: null,
+      ...(result.recap ? { summary: result.recap } : {}),
+      ...(result.learned ? { learnedAt: sql`COALESCE(${conversations.learnedAt}, ${now})` } : {}),
+    })
     .where(
       and(
         eq(conversations.id, conversationId),
         eq(conversations.userId, userId),
-        // IS, not =, so a null expected matches a null column.
-        sql`${conversations.summary} IS ${expected}`,
+        eq(conversations.summaryClaimedAt, claimedAt),
       ),
     )
     .returning({ id: conversations.id });
@@ -180,12 +234,7 @@ export async function getRecentConversations(
     )
     .orderBy(desc(conversations.lastMessageAt))
     .limit(limit);
-  return rows.map((r) => ({
-    id: r.id,
-    startedAt: r.startedAt,
-    lastMessageAt: r.lastMessageAt,
-    summary: r.summary,
-  }));
+  return rows.map(toMeta);
 }
 
 // Unix-seconds timestamp of the user's most recent chat turn across all

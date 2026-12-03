@@ -82,6 +82,28 @@ export const mobileTokens = sqliteTable(
   (t) => [index("mobile_tokens_user_idx").on(t.userId)],
 );
 
+// One-time codes for the mobile OAuth hand-off (PKCE). The Strava callback
+// stores one here instead of putting a bearer token in the deep link; the app
+// trades it, with the PKCE verifier, at POST /api/auth/mobile/token. Only the
+// sha256 of the code is stored. A code is single-use (`consumed_at` is set by
+// a conditional update) and lives a few minutes.
+export const mobileAuthCodes = sqliteTable(
+  "mobile_auth_codes",
+  {
+    id: id(),
+    codeHash: text("code_hash").notNull().unique(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // base64url(sha256(code_verifier)), from the app's /start request.
+    codeChallenge: text("code_challenge").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    consumedAt: integer("consumed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("mobile_auth_codes_expires_idx").on(t.expiresAt)],
+);
+
 export const conversations = sqliteTable(
   "conversations",
   {
@@ -95,7 +117,16 @@ export const conversations = sqliteTable(
     lastMessageAt: integer("last_message_at")
       .notNull()
       .$defaultFn(() => Math.floor(Date.now() / 1000)),
+    // The finished chat's recap, or null while there is none. Rows written
+    // before summary_claimed_at / learned_at existed may still hold an
+    // "@@trilog-memory:" marker here; readers treat those as no recap.
     summary: text("summary"),
+    // Unix seconds a request claimed this chat to summarise it; null when
+    // nobody is. A claim older than a few minutes was lost and may be taken over.
+    summaryClaimedAt: integer("summary_claimed_at"),
+    // Unix seconds the chat was read for standing notes (learnFromAthlete), so
+    // a recap that keeps failing is retried without re-learning.
+    learnedAt: integer("learned_at"),
   },
   (t) => [index("conversations_user_idx").on(t.userId, t.lastMessageAt)],
 );
@@ -516,6 +547,7 @@ export type Conversation = typeof conversations.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type StravaToken = typeof stravaTokens.$inferSelect;
 export type MobileToken = typeof mobileTokens.$inferSelect;
+export type MobileAuthCode = typeof mobileAuthCodes.$inferSelect;
 export type StravaCacheEntry = typeof stravaCache.$inferSelect;
 export type ActivityQualityRow = typeof activityQuality.$inferSelect;
 export type NewActivityQualityRow = typeof activityQuality.$inferInsert;
