@@ -6,7 +6,7 @@ import {
   getConversation,
   getLatestConversation,
   getLatestConversationMessages,
-  messageToText,
+  toHistoryRows,
 } from "@/lib/chat";
 
 export async function GET(request: NextRequest) {
@@ -34,13 +34,7 @@ export async function GET(request: NextRequest) {
     conversation.id,
     50,
   );
-  const messages = stored
-    .map((m) => {
-      const text = messageToText(m);
-      if (!text) return null;
-      return { role: m.role, content: text };
-    })
-    .filter((m): m is { role: "user" | "assistant"; content: string } => m !== null);
+  const messages = toHistoryRows(stored);
 
   return NextResponse.json({
     conversationId: conversation.id,

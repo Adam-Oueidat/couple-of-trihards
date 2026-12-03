@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trimToReplayWindow, type StoredMessage } from "./chat";
+import { toHistoryRows, trimToReplayWindow, type StoredMessage } from "./chat";
 
 let seq = 0;
 function msg(role: StoredMessage["role"], content: StoredMessage["content"]): StoredMessage {
@@ -78,5 +78,43 @@ describe("trimToReplayWindow", () => {
     const replay = trimToReplayWindow(newest);
     expect(replay[0].content).toBe("q4");
     expect(replay.at(-1)!.content).toBe("a12");
+  });
+});
+
+describe("toHistoryRows", () => {
+  const addWorkout = (id: string) =>
+    msg("assistant", [
+      { type: "text", text: "Adding that now." },
+      {
+        type: "tool_use",
+        id,
+        name: "add_workout",
+        input: { name: "Easy swim", date: "2026-12-04", discipline: "swim" },
+      },
+    ]);
+
+  it("attaches a change to the reply that follows the tool call", () => {
+    const rows = toHistoryRows([
+      msg("user", "Add an easy swim on Friday"),
+      addWorkout("t1"),
+      msg("user", [{ type: "tool_result", tool_use_id: "t1", content: "Added." }]),
+      msg("assistant", "It is on your calendar."),
+    ]);
+    const last = rows[rows.length - 1];
+    expect(last.content).toBe("It is on your calendar.");
+    expect(last.actions).toEqual([
+      { kind: "workout_added", name: "Easy swim", date: "2026-12-04", discipline: "swim" },
+    ]);
+    expect(rows.filter((r) => r.actions).length).toBe(1);
+  });
+
+  it("reports no change for a tool call that failed", () => {
+    const rows = toHistoryRows([
+      msg("user", "Add an easy swim on Friday"),
+      addWorkout("t2"),
+      msg("user", [{ type: "tool_result", tool_use_id: "t2", content: "Failed to add workout." }]),
+      msg("assistant", "That did not save."),
+    ]);
+    expect(rows.some((r) => r.actions)).toBe(false);
   });
 });

@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import useSWR from "swr";
+import useSWR, { mutate as mutateCache } from "swr";
+import { EVENT_STREAM_CONTENT_TYPE, EventDecoder } from "@/lib/chat-events";
 import { fetcher } from "@/lib/fetcher";
 import { Composer } from "./coach-chat/Composer";
 import { EmptyState } from "./coach-chat/EmptyState";
-import { Message } from "./coach-chat/Message";
+import { type ConversationSummary, HistoryList, conversationDay } from "./coach-chat/HistoryList";
+import { Message, actionText } from "./coach-chat/Message";
 import {
+  type Activity,
   type ChatMessage,
-  type Role,
+  type HistoryRow,
+  applyActivity,
   fromHistory,
   isSameLocalDay,
   nextId,
@@ -18,11 +22,21 @@ import {
   updateMessage,
 } from "./coach-chat/thread";
 import { useStickToBottom } from "./coach-chat/useStickToBottom";
+import { OVERRIDES_KEY, WORKOUTS_KEY } from "./usePlanEdits";
 
 interface ChatHistory {
   conversationId?: string | null;
   lastMessageAt?: number | null;
-  messages?: { role: Role; content: string }[];
+  messages?: HistoryRow[];
+}
+
+// The coach added or moved something from chat: the calendar and plan read
+// those through SWR (see usePlanEdits), so re-read them rather than leave the
+// athlete looking at a calendar that does not show what the reply just said.
+function refreshPlanEdits() {
+  void mutateCache(
+    (key) => Array.isArray(key) && (key[0] === WORKOUTS_KEY || key[0] === OVERRIDES_KEY),
+  );
 }
 
 // The athlete's local calendar date (YYYY-MM-DD). Sent with each turn so the
@@ -75,6 +89,17 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
   // reply once, instead of the log reading out every streamed chunk.
   const [announcement, setAnnouncement] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // "history" swaps the thread for the list of past conversations.
+  const [view, setView] = useState<"thread" | "history">("thread");
+  // Set while a conversation from an earlier day is on screen. Those are
+  // read-only: replaying old dated turns confuses the coach, so the next
+  // message always opens a new thread instead.
+  const [pastDay, setPastDay] = useState<number | null>(null);
+  const pastRef = useRef(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [openError, setOpenError] = useState(false);
+  // The live thread's id as of opening the list, to mark it there.
+  const [listActiveId, setListActiveId] = useState<string | null>(null);
   const { scrollRef, contentRef, showJump, pin, jumpToLatest } = useStickToBottom<
     HTMLDivElement,
     HTMLDivElement
@@ -113,8 +138,45 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
   function clearChat() {
     if (streaming) return;
     conversationIdRef.current = null;
+    pastRef.current = false;
+    setPastDay(null);
+    setView("thread");
     setMessages([]);
     setAnnouncement("");
+  }
+
+  // Open a conversation from the history list. Today's is resumed (the next
+  // message continues it); an earlier day's is shown read-only.
+  async function openConversation(c: ConversationSummary) {
+    if (streamingRef.current || openingId) return;
+    if (c.id === conversationIdRef.current && !pastRef.current) {
+      setView("thread");
+      return;
+    }
+    setOpeningId(c.id);
+    setOpenError(false);
+    try {
+      const data = await fetcher<ChatHistory>(
+        `/api/chat/history?conversation_id=${encodeURIComponent(c.id)}`,
+      );
+      if (!data.conversationId) throw new Error("Conversation not found");
+      // From here the panel shows what the athlete picked: late default
+      // history must not replace it.
+      startedRef.current = true;
+      const today = isSameLocalDay(data.lastMessageAt, new Date());
+      conversationIdRef.current = today ? data.conversationId : null;
+      pastRef.current = !today;
+      setPastDay(today ? null : (data.lastMessageAt ?? c.lastMessageAt));
+      setMessages(fromHistory(data.messages ?? []));
+      setAnnouncement("");
+      pin();
+      setView("thread");
+    } catch (err) {
+      console.error(err);
+      setOpenError(true);
+    } finally {
+      setOpeningId(null);
+    }
   }
 
   // `send` reads only refs and stable setters, so it is stable itself: the
@@ -130,6 +192,15 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
       setStreaming(true);
       const userId = nextId();
       const replyId = nextId();
+      // A question asked while an earlier day's conversation is on screen (the
+      // dashboard's ask bar can do that) starts a new thread, not a mixed one.
+      if (pastRef.current) {
+        pastRef.current = false;
+        conversationIdRef.current = null;
+        setPastDay(null);
+        setMessages([]);
+      }
+      setView("thread");
       // Sending always brings the newest turn into view, even if the athlete
       // had scrolled up to read.
       pin();
@@ -143,6 +214,7 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
       const controller = new AbortController();
       abortRef.current = controller;
       let assistantText = "";
+      let activities: Activity[] | undefined;
 
       try {
         const res = await fetch("/api/chat", {
@@ -153,6 +225,8 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
             conversationId: conversationIdRef.current,
             today: localToday(),
             timezone: localTimeZone(),
+            // Ask for the event stream: text plus what the coach is doing.
+            events: true,
           }),
           signal: controller.signal,
         });
@@ -170,21 +244,51 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
 
+        // An older server (or a proxy that rewrote the reply) answers in plain
+        // text: the content type says which one this is.
+        const asEvents = (res.headers.get("Content-Type") ?? "").startsWith(
+          EVENT_STREAM_CONTENT_TYPE.split(";")[0],
+        );
+        const eventDecoder = new EventDecoder();
+        const take = (chunk: string) => {
+          if (!chunk) return;
+          if (!asEvents) {
+            assistantText += chunk;
+          } else {
+            for (const event of eventDecoder.push(chunk)) {
+              if (event.t === "text") {
+                assistantText += event.v;
+              } else {
+                activities = applyActivity(activities, event);
+                if (event.state === "done" && event.action) refreshPlanEdits();
+              }
+            }
+          }
+          const snapshot = assistantText;
+          const acts = activities;
+          setMessages((prev) =>
+            updateMessage(prev, replyId, acts ? { content: snapshot, activities: acts } : { content: snapshot }),
+          );
+        };
+
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          assistantText += decoder.decode(value, { stream: true });
-          const snapshot = assistantText;
-          setMessages((prev) => updateMessage(prev, replyId, { content: snapshot }));
+          take(decoder.decode(value, { stream: true }));
         }
-        assistantText += decoder.decode();
+        take(decoder.decode());
 
         if (assistantText) {
           const finalText = assistantText;
           setMessages((prev) =>
             updateMessage(prev, replyId, { content: finalText, status: "done" }),
           );
-          setAnnouncement(`Coach replied: ${plainText(finalText)}`);
+          const changes = (activities ?? [])
+            .filter((a) => a.state === "done" && a.action)
+            .map((a) => actionText(a.action!));
+          setAnnouncement(
+            [`Coach replied: ${plainText(finalText)}`, ...changes].join(". "),
+          );
         } else {
           // An empty body is a reply that never came.
           setMessages((prev) => settleTurn(prev, userId, replyId, "", "failed"));
@@ -254,27 +358,69 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
     textareaRef.current?.focus({ preventScroll: true });
   }, [open]);
 
-  const showEmpty = messages.length === 0 && !historyLoading;
+  const showEmpty = messages.length === 0 && !historyLoading && pastDay === null;
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-900">
       <div className="flex items-center justify-between gap-3 border-b border-gray-700 py-3 pr-3 pl-5">
         <div className="min-w-0">
-          <h2 className="text-base font-medium text-white">Coach</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
-            Grounded in your last 12 months of Strava data
+          <h2 className="text-base font-medium text-white">
+            {view === "history" ? "Conversations" : "Coach"}
+          </h2>
+          <p className="mt-0.5 truncate text-xs text-gray-500">
+            {view === "history"
+              ? "Everything you have asked your coach"
+              : pastDay !== null
+                ? `From ${conversationDay(pastDay, new Date()).replace("Yesterday", "yesterday")}`
+                : "Grounded in your last 12 months of Strava data"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={clearChat}
-              disabled={streaming}
-              className="btn btn-secondary btn-sm"
-            >
-              New chat
+          {view === "history" ? (
+            <button type="button" onClick={() => setView("thread")} className="btn btn-secondary btn-sm">
+              Back
             </button>
+          ) : (
+            <>
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearChat}
+                  disabled={streaming}
+                  className="btn btn-secondary btn-sm"
+                >
+                  New chat
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenError(false);
+                  // Read here, in the handler: the id lives in a ref.
+                  setListActiveId(pastRef.current ? null : conversationIdRef.current);
+                  setView("history");
+                }}
+                disabled={streaming}
+                aria-label="Past conversations"
+                title="Past conversations"
+                className="btn btn-quiet btn-sm w-8 p-0"
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <circle cx="8" cy="8" r="5.5" />
+                  <path d="M8 5v3l2 1.5" />
+                </svg>
+              </button>
+            </>
           )}
           {onClose && (
             <button
@@ -300,7 +446,18 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      {view === "history" && (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <HistoryList
+            activeId={listActiveId}
+            openingId={openingId}
+            openError={openError}
+            onOpen={(c) => void openConversation(c)}
+          />
+        </div>
+      )}
+
+      <div className={`relative min-h-0 flex-1 ${view === "history" ? "hidden" : ""}`}>
         <div
           ref={scrollRef}
           role="log"
@@ -347,6 +504,18 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
         {announcement}
       </p>
 
+      {view === "thread" && pastDay !== null && (
+        <div className="flex items-center justify-between gap-3 border-t border-gray-700 px-5 py-3">
+          <p className="text-xs leading-4 text-gray-500">
+            This conversation is closed. Your coach still remembers it.
+          </p>
+          <button type="button" onClick={clearChat} className="btn btn-primary btn-sm shrink-0">
+            New chat
+          </button>
+        </div>
+      )}
+
+      <div className={view === "history" || pastDay !== null ? "hidden" : ""}>
       <Composer
         value={input}
         onChange={setInput}
@@ -359,6 +528,7 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
         streaming={streaming}
         textareaRef={textareaRef}
       />
+      </div>
     </div>
   );
 }
