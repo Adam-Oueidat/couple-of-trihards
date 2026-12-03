@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   type ChatMessage,
+  applyActivity,
+  fromHistory,
+  runningLabel,
   isNearBottom,
   isSameLocalDay,
   plainText,
@@ -125,5 +128,48 @@ describe("plainText", () => {
 
   it("copes with half-written markdown", () => {
     expect(plainText("Keep it **eas")).toBe("Keep it eas");
+  });
+});
+
+describe("applyActivity", () => {
+  const start = { t: "activity", id: "t1", tool: "add_workout", state: "start", label: "Adding to your calendar" } as const;
+  const action = { kind: "workout_added", name: "Easy swim", date: "2026-12-04", discipline: "swim" } as const;
+
+  it("adds a running line, then settles it in place", () => {
+    const running = applyActivity(undefined, start);
+    expect(running).toEqual([{ id: "t1", label: "Adding to your calendar", state: "running" }]);
+    expect(runningLabel(running)).toBe("Adding to your calendar");
+
+    const done = applyActivity(running, { ...start, state: "done", action });
+    expect(done).toEqual([{ id: "t1", label: "Adding to your calendar", state: "done", action }]);
+    expect(runningLabel(done)).toBeNull();
+  });
+
+  it("keeps a result whose start was never seen", () => {
+    expect(applyActivity([], { ...start, state: "failed" })).toEqual([
+      { id: "t1", label: "Adding to your calendar", state: "failed" },
+    ]);
+  });
+
+  it("shows the most recent tool still running", () => {
+    const two = applyActivity(applyActivity(undefined, start), {
+      ...start,
+      id: "t2",
+      tool: "move_session",
+      label: "Moving the session",
+    });
+    expect(runningLabel(two)).toBe("Moving the session");
+  });
+});
+
+describe("fromHistory", () => {
+  it("restores what the coach changed as finished activities", () => {
+    const action = { kind: "session_moved", name: "Long run", from: "2026-12-05", to: "2026-12-06" } as const;
+    const [question, answer] = fromHistory([
+      { role: "user", content: "Move my long run" },
+      { role: "assistant", content: "Done.", actions: [action] },
+    ]);
+    expect(question.activities).toBeUndefined();
+    expect(answer.activities).toMatchObject([{ state: "done", action }]);
   });
 });

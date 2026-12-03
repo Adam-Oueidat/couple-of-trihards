@@ -1,8 +1,10 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
+import Link from "next/link";
+import type { CoachAction } from "@/lib/chat-events";
 import { Markdown } from "./Markdown";
-import type { ChatMessage } from "./thread";
+import { type Activity, type ChatMessage, runningLabel } from "./thread";
 
 interface Props {
   message: ChatMessage;
@@ -40,18 +42,106 @@ function UserMessage({ message, onRetry }: Props) {
 function CoachMessage({ message, onRetry }: Props) {
   const streaming = message.status === "sending";
   const waiting = streaming && message.content === "";
+  // A tool only counts as running while the reply is still streaming: once the
+  // turn has settled (finished, stopped or failed) nothing is running any more.
+  const working = streaming ? runningLabel(message.activities) : null;
+  const settled = (message.activities ?? []).filter((a) => a.state !== "running");
   return (
     // While the reply streams its chunks are not announced (aria-live off
     // inside the log); the panel announces it once, whole, when it finishes.
     <div className="group flex flex-col items-start gap-1" aria-live={streaming ? "off" : undefined}>
       <div className="w-full max-w-full min-w-0 rounded-xl border border-gray-700 px-4 py-3 text-sm leading-6 text-gray-200">
-        {waiting ? <Thinking /> : <Markdown source={message.content} />}
+        {waiting ? (
+          <Working label={working ?? "Thinking"} />
+        ) : (
+          <>
+            <Markdown source={message.content} />
+            {working && (
+              <p className="mt-2">
+                <Working label={working} />
+              </p>
+            )}
+          </>
+        )}
       </div>
+      {settled.length > 0 && (
+        <ul className="flex w-full flex-col gap-1">
+          {settled.map((a) => (
+            <ActivityLine key={a.id} activity={a} />
+          ))}
+        </ul>
+      )}
       {message.status === "interrupted" && (
         <FailureLine text="Reply cut off" onRetry={() => onRetry(message.id)} align="start" />
       )}
       {message.status === "done" && message.content && <CopyButton text={message.content} />}
     </div>
+  );
+}
+
+function shortDate(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** What the coach changed, as one line the athlete can check at a glance. */
+export function actionText(action: CoachAction): string {
+  if (action.kind === "workout_added") {
+    return `Added to your calendar: ${action.name}, ${shortDate(action.date)}`;
+  }
+  return `Moved ${action.name} from ${shortDate(action.from)} to ${shortDate(action.to)}`;
+}
+
+/**
+ * A finished tool call under the reply. One that changed the plan is a
+ * confirmation with a way to go and look; one that failed says so, so the
+ * athlete is not left trusting a change that did not happen. Finished
+ * read-only work (comparing training blocks) leaves nothing behind.
+ */
+function ActivityLine({ activity }: { activity: Activity }) {
+  if (activity.state === "failed") {
+    return (
+      <li className="flex items-center gap-2 px-1 text-xs leading-5 text-[var(--err)]">
+        <StatusGlyph ok={false} />
+        <span>Didn&apos;t go through: {activity.label.toLowerCase()}</span>
+      </li>
+    );
+  }
+  if (!activity.action) return null;
+  return (
+    <li className="flex items-start gap-2 px-1 text-xs leading-5 text-gray-400">
+      <StatusGlyph ok />
+      <span className="min-w-0 break-words">
+        {actionText(activity.action)}
+        {" · "}
+        <Link
+          href="/dashboard/calendar"
+          className="text-gray-200 underline decoration-gray-600 underline-offset-2 hover:decoration-current"
+        >
+          View calendar
+        </Link>
+      </span>
+    </li>
+  );
+}
+
+function StatusGlyph({ ok }: { ok: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className={`mt-[3px] shrink-0 ${ok ? "text-[var(--ok)]" : ""}`}
+    >
+      {ok ? <path d="M3.5 8.5l3 3 6-7" /> : <path d="M4 4l8 8M12 4l-8 8" />}
+    </svg>
   );
 }
 
@@ -79,11 +169,14 @@ function FailureLine({
   );
 }
 
-/** "Thinking…" with three dots that fade; motion-reduce keeps just the word. */
-function Thinking() {
+/**
+ * What the coach is doing right now ("Thinking", "Adding to your calendar"),
+ * with three dots that fade; motion-reduce keeps just the words.
+ */
+function Working({ label }: { label: string }) {
   return (
     <span aria-hidden className="inline-flex items-center gap-2 text-gray-500">
-      Thinking…
+      {label}…
       <span className="inline-flex gap-1 motion-reduce:hidden">
         <span className="size-1 animate-pulse rounded-full bg-current" />
         <span className="size-1 animate-pulse rounded-full bg-current [animation-delay:200ms]" />
