@@ -36,6 +36,7 @@ import {
   getLatestConversation,
   getOrCreateConversation,
   lastInteractionTs,
+  recapOf,
   saveMessage,
 } from "@/lib/chat";
 
@@ -162,8 +163,9 @@ export async function POST(request: NextRequest) {
   const limited = await withLimit(chatLimiter(), userId);
   if (limited) return limited;
 
-  const body = await request.json();
-  if (!isValidMessages(body.messages)) {
+  // Malformed JSON is the client's mistake: a 400, not a 500.
+  const body = await request.json().catch(() => null);
+  if (!body || !isValidMessages(body.messages)) {
     return new Response(JSON.stringify({ error: "Invalid messages" }), {
       status: 400,
     });
@@ -205,7 +207,7 @@ export async function POST(request: NextRequest) {
     // Leaving a thread (cleared, or a new day): summarize it for memory, then
     // start fresh. Best-effort — never let summarization block the chat.
     const leaving = requested ?? (await getLatestConversation(userId));
-    if (leaving && !leaving.summary) {
+    if (leaving && !recapOf(leaving.summary)) {
       await summarizeAndStore(
         userId,
         leaving,

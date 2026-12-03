@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import {
   activityMetrics,
   analyzeLimiter,
@@ -27,6 +27,7 @@ import {
 } from "@/lib/coach";
 import { saveAnalysis } from "@/lib/analyses";
 import { updatePersonalBests } from "@/lib/personal-bests";
+import { learnFromAthlete } from "@/lib/brain-notes";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -37,8 +38,9 @@ export async function POST(request: NextRequest) {
   const limited = await withLimit(analyzeLimiter(), userId);
   if (limited) return limited;
 
-  const body = await request.json();
-  const activityId = Number(body.activityId);
+  // Malformed JSON is the client's mistake: a 400, not a 500.
+  const body = await request.json().catch(() => null);
+  const activityId = Number(body?.activityId);
   if (!Number.isInteger(activityId) || activityId <= 0) {
     return new Response(JSON.stringify({ error: "Invalid activity id" }), {
       status: 400,
@@ -65,6 +67,23 @@ export async function POST(request: NextRequest) {
     getAthleteDetail(auth).catch(() => null),
   ]);
   await updatePersonalBests(userId, detail);
+  // What the athlete wrote on their own activity ("left calf tight from 8 km")
+  // is something they said, so it goes to the coach's notes like a chat does.
+  // Off the request path: it never rejects, and the analysis does not wait on it.
+  const description = detail.description?.trim();
+  if (description) {
+    const learn = () =>
+      learnFromAthlete(userId, {
+        source: "activity_note",
+        date: detail.start_date_local.split("T")[0],
+        text: `On their activity "${detail.name}" they wrote: ${description}`,
+      });
+    try {
+      after(learn);
+    } catch {
+      void learn();
+    }
+  }
   const metrics = activityMetrics(detail, streams, {
     ftp: athlete?.ftp,
     weight: athlete?.weight,

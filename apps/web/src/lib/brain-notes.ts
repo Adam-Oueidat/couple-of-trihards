@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { athleteNotes, getDb, type AthleteNoteRow } from "@trihards/db";
 import {
   createLogger,
@@ -38,7 +39,11 @@ export const NOTE_KINDS = [
   "agreement",
 ] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
-export type NoteSource = AthleteNoteRow["source"];
+// "activity_note" is the description the athlete wrote on their own Strava
+// activity, read when the coach analyses it. The column is plain text with no
+// constraint; the schema's enum does not list the value yet, hence the cast at
+// the insert below.
+export type NoteSource = AthleteNoteRow["source"] | "activity_note";
 
 export interface AthleteNote {
   id: string;
@@ -52,8 +57,12 @@ export interface AthleteNote {
   until: string | null;
 }
 
-// How many notes a prompt carries, and the bounds on one learning pass.
-const MAX_NOTES = 40;
+// How many notes a coach prompt carries (the newest), how many the learner is
+// shown at most, and the bounds on one learning pass. The learner sees more
+// than a prompt carries so it can merge and retire its way back under the
+// prompt's bound instead of the oldest notes silently falling out of view.
+export const MAX_PROMPT_NOTES = 40;
+const MAX_LEARNER_NOTES = 150;
 const MAX_NOTE_CHARS = 300;
 const MAX_ADDS = 5;
 const MAX_MATERIAL_CHARS = 12000;
@@ -67,14 +76,14 @@ const KIND_LABEL: Record<NoteKind, string> = {
   agreement: "Standing agreements",
 };
 
-// The athlete's live notes, newest first.
-export async function getNotes(userId: string): Promise<AthleteNote[]> {
-  const rows = await getDb()
+// The athlete's live notes, newest first: all of them unless `limit` is given.
+export async function getNotes(userId: string, limit?: number): Promise<AthleteNote[]> {
+  const query = getDb()
     .select()
     .from(athleteNotes)
     .where(and(eq(athleteNotes.userId, userId), isNull(athleteNotes.archivedAt)))
-    .orderBy(desc(athleteNotes.notedOn), desc(athleteNotes.createdAt))
-    .limit(MAX_NOTES);
+    .orderBy(desc(athleteNotes.notedOn), desc(athleteNotes.createdAt));
+  const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
@@ -184,7 +193,7 @@ const NOTE_CHANGES_SCHEMA = {
   },
 };
 
-const LEARN_SYSTEM_PROMPT = `You keep the long-term notes a triathlon coach holds about one athlete. You are given the notes as they stand, then something the athlete has just said to the coach: a chat, a request for a training plan, or a request to change one. Decide what, if anything, changes in the notes.
+const LEARN_SYSTEM_PROMPT = `You keep the long-term notes a triathlon coach holds about one athlete. You are given the notes as they stand, then something the athlete has just said to the coach: a chat, a request for a training plan, a request to change one, or the description they wrote on one of their own activities. Decide what, if anything, changes in the notes.
 
 A note is worth keeping only if it will still matter weeks from now and cannot be read from the athlete's training data:
 - health: an injury, niggle, illness or condition, and what it rules out.
@@ -209,6 +218,19 @@ How to answer:
 - Never add a note that repeats an existing one.
 - Most of what an athlete says changes nothing. When that is so, return three empty lists.`;
 
+// The form two notes are compared in: case, punctuation and spacing aside,
+// "Can't swim until Nov." and "cant swim until nov" are the same note.
+export function noteKey(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    // An apostrophe joins its word ("can't" is "cant"); anything else separates.
+    .replace(/['\u2019]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
 // Drop anything the model returned that the store should not take: a kind that
 // does not exist, a ref it was never shown, a note already there, too many at
 // once. Pure, so the rules can be tested without a model.
@@ -219,7 +241,7 @@ export function checkNoteChanges(raw: unknown, existing: AthleteNote[]): NoteCha
   const byRef = new Map(existing.map((n, i) => [`n${i + 1}`, n]));
   const clean = (v: unknown) =>
     typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_CHARS) : "";
-  const known = new Set(existing.map((n) => n.text.toLowerCase()));
+  const known = new Set(existing.map((n) => noteKey(n.text)));
   const rulesOutOf = (item: Record<string, unknown>): RulesOut => {
     const sports = Array.isArray(item.rules_out) ? item.rules_out : [];
     const rulesOut = TRI_DISCIPLINES.filter((d) => sports.includes(d));
@@ -253,13 +275,16 @@ export function checkNoteChanges(raw: unknown, existing: AthleteNote[]): NoteCha
     const kind = fields.kind;
     const next = clean(fields.text);
     if (!NOTE_KINDS.includes(kind as NoteKind) || !next) continue;
-    if (known.has(next.toLowerCase())) continue;
-    known.add(next.toLowerCase());
+    const key = noteKey(next);
+    if (!key || known.has(key)) continue;
+    known.add(key);
     out.add.push({ kind: kind as NoteKind, text: next, ...rulesOutOf(fields) });
   }
   return out;
 }
 
+// One batch, so a pass lands whole or not at all: never a note retired with
+// the one that replaces it missing.
 export async function applyNoteChanges(
   userId: string,
   changes: NoteChanges,
@@ -267,53 +292,63 @@ export async function applyNoteChanges(
   date: string,
 ): Promise<void> {
   const db = getDb();
+  const writes: BatchItem<"sqlite">[] = [];
   if (changes.retire.length) {
-    await db
-      .update(athleteNotes)
-      .set({ archivedAt: Math.floor(Date.now() / 1000) })
-      .where(and(eq(athleteNotes.userId, userId), inArray(athleteNotes.id, changes.retire)));
+    writes.push(
+      db
+        .update(athleteNotes)
+        .set({ archivedAt: Math.floor(Date.now() / 1000) })
+        .where(and(eq(athleteNotes.userId, userId), inArray(athleteNotes.id, changes.retire))),
+    );
   }
   for (const u of changes.update) {
-    await db
-      .update(athleteNotes)
-      .set({ text: u.text, notedOn: date, rulesOut: u.rulesOut, rulesOutUntil: u.until })
-      .where(and(eq(athleteNotes.userId, userId), eq(athleteNotes.id, u.id)));
+    writes.push(
+      db
+        .update(athleteNotes)
+        .set({ text: u.text, notedOn: date, rulesOut: u.rulesOut, rulesOutUntil: u.until })
+        .where(and(eq(athleteNotes.userId, userId), eq(athleteNotes.id, u.id))),
+    );
   }
   if (changes.add.length) {
-    await db
-      .insert(athleteNotes)
-      .values(
+    writes.push(
+      db.insert(athleteNotes).values(
         changes.add.map((a) => ({
           userId,
           kind: a.kind,
           text: a.text,
-          source,
+          // See NoteSource: a value the schema's enum does not list yet.
+          source: source as AthleteNoteRow["source"],
           notedOn: date,
           rulesOut: a.rulesOut,
           rulesOutUntil: a.until,
         })),
-      );
+      ),
+    );
   }
+  const [first, ...rest] = writes;
+  if (first) await db.batch([first, ...rest]);
 }
 
 const MATERIAL_LABEL: Record<NoteSource, string> = {
   chat: "A chat between the athlete and the coach",
   plan_request: "The athlete asked the coach to write or revise a training plan",
   plan_adjustment: "The athlete asked the coach to adjust their training plan",
+  activity_note: "The description the athlete wrote on one of their own activities",
 };
 
 // Read what the athlete said against their notes and store whatever changes.
 // Best-effort and never throws: memory must not cost the athlete the reply or
-// the plan they actually asked for.
+// the plan they actually asked for. True when the pass finished (whether or
+// not anything changed), false when it did not and may be worth repeating.
 export async function learnFromAthlete(
   userId: string,
   material: { source: NoteSource; date: string; text: string },
-): Promise<void> {
+): Promise<boolean> {
   const said = material.text.trim().slice(-MAX_MATERIAL_CHARS);
-  if (!said) return;
+  if (!said) return true;
   try {
-    const existing = await getNotes(userId);
-    const notes =
+    const existing = await getNotes(userId, MAX_LEARNER_NOTES);
+    const listed =
       existing
         .map((n, i) => {
           const off = describeRulesOut(n);
@@ -321,6 +356,12 @@ export async function learnFromAthlete(
         })
         .join("\n") ||
       "None yet.";
+    // Past the prompt's bound the oldest notes stop reaching the coach, so the
+    // learner is asked to make room rather than letting them fall away unseen.
+    const notes =
+      existing.length > MAX_PROMPT_NOTES
+        ? `${listed}\n\nThere are ${existing.length} notes, more than the ${MAX_PROMPT_NOTES} the coach can carry; the oldest no longer reach it. Besides anything the material below changes, merge notes that say the same thing (update one, retire the rest) and retire ones that are clearly no longer true, until there are at most ${MAX_PROMPT_NOTES}.`
+        : listed;
     const res = await anthropic.messages.create({
       model: SUMMARY_MODEL,
       max_tokens: 1000,
@@ -333,7 +374,7 @@ export async function learnFromAthlete(
         },
       ],
     });
-    if (res.stop_reason !== "end_turn") return;
+    if (res.stop_reason !== "end_turn") return false;
     const text = res.content
       .filter((b): b is Anthropic.TextBlock => b.type === "text")
       .map((b) => b.text)
@@ -349,11 +390,13 @@ export async function learnFromAthlete(
         retired: changes.retire.length,
       });
     }
+    return true;
   } catch (err) {
     log.warn("learning failed", {
       userId,
       source: material.source,
       error: err instanceof Error ? err.message : String(err),
     });
+    return false;
   }
 }

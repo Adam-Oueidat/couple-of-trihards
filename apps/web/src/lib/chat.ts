@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { chatMessages, conversations, getDb } from "@trihards/db";
 
 export type MessageRole = "user" | "assistant";
@@ -101,6 +101,66 @@ export async function setConversationSummary(
     );
 }
 
+// While a finished chat is being summarised, its summary column holds a marker
+// instead of a recap, so two requests recalling the memory at once cannot both
+// summarise it (and both hand the transcript to learnFromAthlete). A marker is
+// never a recap: read the column through recapOf.
+//   claim:<unix>:<0|1>  someone is summarising it; 1 = its notes are already learned
+//   learned             its notes are learned, the recap still to write
+const MARKER_PREFIX = "@@trilog-memory:";
+
+export type SummaryState =
+  | { kind: "none" }
+  | { kind: "recap"; text: string }
+  | { kind: "claimed"; at: number; learned: boolean }
+  | { kind: "learned" };
+
+export function summaryState(summary: string | null): SummaryState {
+  if (!summary) return { kind: "none" };
+  if (!summary.startsWith(MARKER_PREFIX)) return { kind: "recap", text: summary };
+  const rest = summary.slice(MARKER_PREFIX.length);
+  const claim = /^claim:(\d+):([01])$/.exec(rest);
+  if (claim) return { kind: "claimed", at: Number(claim[1]), learned: claim[2] === "1" };
+  // "learned", or a marker this code does not know: treat as learned, so it is
+  // never quoted as a recap and never re-learned.
+  return { kind: "learned" };
+}
+
+/** The stored recap, or null while there is none (including while one is being written). */
+export function recapOf(summary: string | null): string | null {
+  const state = summaryState(summary);
+  return state.kind === "recap" ? state.text : null;
+}
+
+export const claimMarker = (at: number, learned: boolean) => `${MARKER_PREFIX}claim:${at}:${learned ? 1 : 0}`;
+export const LEARNED_MARKER = `${MARKER_PREFIX}learned`;
+
+/**
+ * Sets the summary column to `next` only if it still holds `expected`, so a
+ * claim, its release and the recap that replaces it are each taken by exactly
+ * one caller. True when this call wrote it.
+ */
+export async function compareAndSetSummary(
+  userId: string,
+  conversationId: string,
+  expected: string | null,
+  next: string | null,
+): Promise<boolean> {
+  const rows = await getDb()
+    .update(conversations)
+    .set({ summary: next })
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.userId, userId),
+        // IS, not =, so a null expected matches a null column.
+        sql`${conversations.summary} IS ${expected}`,
+      ),
+    )
+    .returning({ id: conversations.id });
+  return rows.length > 0;
+}
+
 // Conversations with a turn at or after `sinceTs`, newest first — the window
 // the coach's shared memory is built from (see coach-memory.ts).
 export async function getRecentConversations(
@@ -200,7 +260,10 @@ export async function getLatestConversationMessages(
         eq(chatMessages.conversationId, conversationId),
       ),
     )
-    .orderBy(desc(chatMessages.createdAt))
+    // created_at is in whole seconds, so a tool_use and its tool_result often
+    // share one; rowid breaks the tie in insertion order, so the replay never
+    // puts a tool_result before the tool_use it answers.
+    .orderBy(desc(chatMessages.createdAt), desc(sql`rowid`))
     .limit(limit);
   return rows.reverse().map((r) => ({
     id: r.id,

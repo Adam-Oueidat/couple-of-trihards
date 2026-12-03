@@ -18,6 +18,7 @@ import {
   racePhase,
   findMisdatedSessions,
   describeActivityMetrics,
+  THRESHOLD_EVIDENCE_DAYS,
   type ActivityMetrics,
   type TrainingPlan,
 } from "@trihards/core";
@@ -407,7 +408,8 @@ Do not name a plan, a race, a race date, or a prescribed session — you have no
     getAthleteDetail(identity),
     getAthleteZones(identity),
     getAthleteStats(identity),
-    getQualityProfiles(userId),
+    // Only the window the threshold estimate reads, not the athlete's whole history.
+    getQualityProfiles(userId, daysBefore(today, THRESHOLD_EVIDENCE_DAYS)),
   ]);
   if (athleteResult.status === "rejected")
     log.warn("athlete detail unavailable", { reason: String(athleteResult.reason) });
@@ -450,7 +452,12 @@ ${thresholdLine}
 ${formatPBs(pbs)}
 
 ## Athlete goals
-${activeGoals.map((g) => `- ${g.text}`).join("\n") || "No explicit goals set (assume: complete the goal race well)"}
+${
+  activeGoals.map((g) => `- ${g.text}`).join("\n") ||
+  (plan
+    ? `No explicit goals set (assume: ${plan.raceName ? `complete ${plan.raceName} well` : "complete the plan well"})`
+    : "No explicit goals set, and no plan. Do not assume a goal or a race; ask what they are training for when it matters.")
+}
 ${pastGoalsBlock}
 
 ## Current training load
@@ -495,6 +502,13 @@ ${
  * happening today, and kept giving race-week advice to an athlete who had
  * already run it. A finished plan needs to read as finished.
  */
+/** `date` (YYYY-MM-DD) moved back `days` calendar days. */
+function daysBefore(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
 function raceTiming(plan: TrainingPlan, today: string): string {
   const phase = racePhase(plan, today);
   if (phase.state === "raceDay") return "race day is TODAY";

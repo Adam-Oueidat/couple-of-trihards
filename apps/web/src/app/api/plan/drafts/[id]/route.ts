@@ -4,6 +4,19 @@ import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
 import { discardDraft, editDraft, insistDraft, reviseDraft, revertDraft, saveDraft } from "@/lib/plan-drafts";
 import { getActiveTrainingPlan, listTrainingPlans } from "@/lib/training-plans";
+import { UserFacingError, userMessage } from "@/lib/user-facing-error";
+
+/**
+ * The response for an error from the drafts library: its own message when it
+ * was written for the athlete (409), otherwise a generic one (500) with the
+ * real error logged, never a database or Strava message on the page.
+ */
+function failure(err: unknown, fallback: string, draftId: string) {
+  return NextResponse.json(
+    { error: userMessage(err, fallback, { draftId }) },
+    { status: err instanceof UserFacingError ? 409 : 500 },
+  );
+}
 
 /**
  * POST /api/plan/drafts/:id with { action: "save" | "discard" | "revise" | "insist" | "back" }.
@@ -33,26 +46,40 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // One of the expensive calls: shares the analysis budget.
     const expensive = await withLimit(analyzeLimiter(), auth.userId);
     if (expensive) return expensive;
+    let feedback = "";
+    if (body.action === "revise") {
+      // The validator's messages are written for the athlete.
+      try {
+        ({ feedback } = parseRevisionRequest(body));
+      } catch (err) {
+        return NextResponse.json({ error: err instanceof Error ? err.message : "Invalid request" }, { status: 400 });
+      }
+    }
     try {
       if (body.action === "insist") return NextResponse.json(await insistDraft(auth, id), { status: 202 });
-      const { feedback } = parseRevisionRequest(body);
       return NextResponse.json(await reviseDraft(auth, id, feedback, false), { status: 202 });
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not revise" }, { status: 409 });
+      return failure(err, "Could not revise the draft. Try again.", id);
     }
   }
   if (body?.action === "edit") {
+    let edit;
     try {
-      return NextResponse.json(await editDraft(auth, id, parseDraftEdit(body)));
+      edit = parseDraftEdit(body);
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not change the draft" }, { status: 409 });
+      return NextResponse.json({ error: err instanceof Error ? err.message : "Invalid request" }, { status: 400 });
+    }
+    try {
+      return NextResponse.json(await editDraft(auth, id, edit));
+    } catch (err) {
+      return failure(err, "Could not change the draft. Try again.", id);
     }
   }
   if (body?.action === "back") {
     try {
       return NextResponse.json(await revertDraft(auth.userId, id));
     } catch (err) {
-      return NextResponse.json({ error: err instanceof Error ? err.message : "Could not go back" }, { status: 409 });
+      return failure(err, "Could not go back. Try again.", id);
     }
   }
   if (body?.action !== "save") {
@@ -61,7 +88,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     await saveDraft(auth.userId, id);
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Could not save" }, { status: 409 });
+    return failure(err, "Could not save the draft. Try again.", id);
   }
   const [active, plans] = await Promise.all([getActiveTrainingPlan(auth.userId), listTrainingPlans(auth.userId)]);
   return NextResponse.json({ plan: active?.plan ?? null, summary: active?.summary ?? null, plans });
