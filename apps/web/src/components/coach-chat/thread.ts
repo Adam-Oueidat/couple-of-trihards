@@ -1,7 +1,22 @@
 // Pure pieces of the coach chat: the message model and the small decisions the
 // panel makes about it. Kept free of React and the DOM so they can be tested.
 
+import type { ChatEvent, CoachAction } from "../../lib/chat-events";
+
 export type Role = "user" | "assistant";
+
+/**
+ * Something the coach did while writing a reply: a tool that is running, or
+ * one that finished. A finished one that changed something carries `action`,
+ * which the panel shows as a confirmation under the reply.
+ */
+export interface Activity {
+  id: string;
+  /** Present-tense line shown while it runs, e.g. "Adding to your calendar". */
+  label: string;
+  state: "running" | "done" | "failed";
+  action?: CoachAction;
+}
 
 /**
  * - `sending`: in flight (a user turn awaiting its reply, or a reply streaming)
@@ -19,6 +34,8 @@ export interface ChatMessage {
   status: MessageStatus;
   /** On a reply: the id of the user turn it answers, so a retry can drop both. */
   replyTo?: string;
+  /** On a reply: what the coach did while writing it, in the order it happened. */
+  activities?: Activity[];
 }
 
 let seq = 0;
@@ -28,9 +45,59 @@ export function nextId(prefix = "m"): string {
   return `${prefix}${seq}`;
 }
 
+export interface HistoryRow {
+  role: Role;
+  content: string;
+  /** What the coach changed while writing this reply. */
+  actions?: CoachAction[];
+}
+
 /** History rows from /api/chat/history become delivered messages. */
-export function fromHistory(rows: ReadonlyArray<{ role: Role; content: string }>): ChatMessage[] {
-  return rows.map((r) => ({ id: nextId("h"), role: r.role, content: r.content, status: "done" }));
+export function fromHistory(rows: ReadonlyArray<HistoryRow>): ChatMessage[] {
+  return rows.map((r) => {
+    const message: ChatMessage = {
+      id: nextId("h"),
+      role: r.role,
+      content: r.content,
+      status: "done",
+    };
+    if (r.actions && r.actions.length > 0) {
+      message.activities = r.actions.map((action) => ({
+        id: nextId("a"),
+        label: "",
+        state: "done",
+        action,
+      }));
+    }
+    return message;
+  });
+}
+
+/**
+ * Fold one activity event from the stream into a reply's activities. A start
+ * adds a running line; the matching done or failed event settles that line in
+ * place. A done or failed event with no start (the start was missed) is still
+ * recorded, so a change the coach made is never left unconfirmed.
+ */
+export function applyActivity(
+  activities: ReadonlyArray<Activity> | undefined,
+  event: Extract<ChatEvent, { t: "activity" }>,
+): Activity[] {
+  const next: Activity = {
+    id: event.id,
+    label: event.label,
+    state: event.state === "start" ? "running" : event.state,
+    ...(event.action ? { action: event.action } : {}),
+  };
+  const list = activities ?? [];
+  return list.some((a) => a.id === event.id)
+    ? list.map((a) => (a.id === event.id ? next : a))
+    : [...list, next];
+}
+
+/** The line to show while the coach works: the tool running right now, if any. */
+export function runningLabel(activities: ReadonlyArray<Activity> | undefined): string | null {
+  return activities?.findLast((a) => a.state === "running")?.label ?? null;
 }
 
 /** A thread is resumed only if its last message was sent on today's local date. */

@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { chatMessages, conversations, getDb } from "@trihards/db";
+import { actionFromToolCall, type CoachAction } from "./chat-events";
 
 export type MessageRole = "user" | "assistant";
 
@@ -372,4 +373,114 @@ export function messageToText(m: StoredMessage): string | null {
     if (block.type === "text") texts.push(block.text);
   }
   return texts.length > 0 ? texts.join("\n") : null;
+}
+
+// ---------- Reading conversations back for the chat panel ----------
+
+export interface ConversationListItem {
+  id: string;
+  startedAt: number;
+  lastMessageAt: number;
+  /** The athlete's opening message, shortened; null if they never wrote one. */
+  title: string | null;
+}
+
+const TITLE_CHARS = 80;
+
+/**
+ * The athlete's conversations, newest first, each titled by its opening
+ * message. Conversations with no message at all (opened and abandoned) are
+ * left out: there is nothing to show for them.
+ */
+export async function listConversations(
+  userId: string,
+  limit: number,
+): Promise<ConversationListItem[]> {
+  const db = getDb();
+  // A correlated subquery reads each conversation's opening message without a
+  // query per conversation. The outer table is named literally: drizzle
+  // renders ${conversations.id} unqualified here, which would bind to m.id.
+  const firstMessage = sql<string | null>`(
+    select m.content from chat_messages m
+    where m.conversation_id = "conversations"."id"
+      and m.user_id = ${userId}
+      and m.role = 'user'
+    order by m.created_at asc, m.rowid asc
+    limit 1
+  )`;
+  const rows = await db
+    .select({
+      id: conversations.id,
+      startedAt: conversations.startedAt,
+      lastMessageAt: conversations.lastMessageAt,
+      first: firstMessage,
+    })
+    .from(conversations)
+    .where(eq(conversations.userId, userId))
+    .orderBy(desc(conversations.lastMessageAt))
+    .limit(limit);
+  return rows
+    .filter((r) => r.first !== null)
+    .map((r) => {
+      const content = parseContent(r.first as string);
+      const text = typeof content === "string" ? content.replace(/\s+/g, " ").trim() : "";
+      return {
+        id: r.id,
+        startedAt: r.startedAt,
+        lastMessageAt: r.lastMessageAt,
+        title: text
+          ? text.length > TITLE_CHARS
+            ? `${text.slice(0, TITLE_CHARS - 1).trimEnd()}…`
+            : text
+          : null,
+      };
+    });
+}
+
+export interface HistoryRow {
+  role: MessageRole;
+  content: string;
+  /** What the coach changed while writing this reply (workouts added, sessions moved). */
+  actions?: CoachAction[];
+}
+
+/**
+ * Stored rows as the panel shows them: the text of each turn, with tool
+ * plumbing folded away. A tool call that changed something is kept as an
+ * action on the reply that followed it, so a reloaded thread still shows
+ * "Added to calendar" where the athlete first saw it.
+ */
+export function toHistoryRows(stored: StoredMessage[]): HistoryRow[] {
+  const rows: HistoryRow[] = [];
+  const toolUses = new Map<string, { id: string; name: string; input: unknown }>();
+  let pending: CoachAction[] = [];
+  for (const m of stored) {
+    if (typeof m.content !== "string") {
+      for (const block of m.content) {
+        if (block.type === "tool_use") {
+          toolUses.set(block.id, { id: block.id, name: block.name, input: block.input });
+        } else if (block.type === "tool_result") {
+          const use = toolUses.get(block.tool_use_id);
+          const result = typeof block.content === "string" ? block.content : "";
+          const action = use ? actionFromToolCall(use, result) : null;
+          if (action) pending.push(action);
+        }
+      }
+    }
+    const text = messageToText(m);
+    if (!text) continue;
+    if (m.role === "assistant" && pending.length > 0) {
+      rows.push({ role: m.role, content: text, actions: pending });
+      pending = [];
+    } else {
+      rows.push({ role: m.role, content: text });
+    }
+  }
+  // Actions whose closing reply never arrived (a turn cut off after its tools
+  // ran) still happened: attach them to the last reply rather than lose them.
+  if (pending.length > 0) {
+    const last = rows.findLast((r) => r.role === "assistant");
+    if (last) last.actions = [...(last.actions ?? []), ...pending];
+  }
+  return rows;
 }

@@ -41,6 +41,14 @@ import {
 } from "@/lib/chat";
 import { devMockEnabled } from "@/lib/strava-mock";
 import { planMockReply } from "@/lib/coach-mock";
+import {
+  actionFromToolCall,
+  activityLabel,
+  encodeEvent,
+  EVENT_STREAM_CONTENT_TYPE,
+  type ActivityState,
+  type CoachAction,
+} from "@/lib/chat-events";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -173,6 +181,10 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  // Opt-in: `events: true` switches the body from plain text to NDJSON events,
+  // so the web panel can show tool activity. Everything else keeps plain text.
+  const events = body.events === true;
+
   const activities = await getRecentActivities(auth, TRAINING_HISTORY_WEEKS);
   // The browser sends its local date so the coach reasons in the athlete's
   // timezone rather than the server's UTC clock.
@@ -239,6 +251,7 @@ export async function POST(request: NextRequest) {
       userId,
       conversationId,
       body.messages[body.messages.length - 1].content,
+      events,
     );
   }
 
@@ -293,9 +306,9 @@ export async function POST(request: NextRequest) {
 
   await saveMessage(userId, conversationId, "user", newUserMessage.content);
 
-  const encoder = new TextEncoder();
-  const readable = new ReadableStream({
+  const readable = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const wire = wireFor(controller, events);
       try {
         for (let round = 0; round < 5; round++) {
           // Beta namespace for `block_binding`. Sonnet 5.5 ties a thinking
@@ -335,7 +348,14 @@ export async function POST(request: NextRequest) {
               event.type === "content_block_delta" &&
               event.delta.type === "text_delta"
             ) {
-              controller.enqueue(encoder.encode(event.delta.text));
+              wire.text(event.delta.text);
+            } else if (
+              event.type === "content_block_start" &&
+              event.content_block.type === "tool_use"
+            ) {
+              // Announced as soon as the model commits to the call, before its
+              // arguments have finished streaming: that is when the wait starts.
+              wire.activity(event.content_block.id, event.content_block.name, "start");
             }
           }
 
@@ -364,16 +384,10 @@ export async function POST(request: NextRequest) {
                 conversationId,
                 category: final.stop_details?.category,
               });
-              controller.enqueue(
-                encoder.encode(
-                  "\n\n[I can't help with that one — try asking a different way.]",
-                ),
-              );
+              wire.text("\n\n[I can't help with that one — try asking a different way.]");
             } else {
               log.warn("coach reply truncated", { userId, conversationId });
-              controller.enqueue(
-                encoder.encode("\n\n[Reply cut short — ask me to carry on.]"),
-              );
+              wire.text("\n\n[Reply cut short — ask me to carry on.]");
             }
             break;
           }
@@ -482,6 +496,13 @@ export async function POST(request: NextRequest) {
                 log.warn("unknown tool requested", { userId, name: block.name });
                 result = `Unknown tool: ${block.name}`;
               }
+              const failed = /^(Failed|Unknown tool)\b/.test(result);
+              wire.activity(
+                block.id,
+                block.name,
+                failed ? "failed" : "done",
+                actionFromToolCall(block, result) ?? undefined,
+              );
               return {
                 type: "tool_result" as const,
                 tool_use_id: block.id,
@@ -495,7 +516,7 @@ export async function POST(request: NextRequest) {
 
           conversation.push({ role: "assistant", content: final.content });
           conversation.push({ role: "user", content: toolResults });
-          controller.enqueue(encoder.encode("\n\n"));
+          wire.text("\n\n");
         }
         controller.close();
       } catch (err) {
@@ -505,18 +526,40 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  return streamedReply(readable, conversationId);
+  return streamedReply(readable, conversationId, events);
 }
 
-// The one wire format for a chat turn, real or mock: a plain-text streamed body
-// and the conversation id in a header.
+// Writes a turn to the response in whichever format the client asked for.
+// Plain text carries only the reply; the event format also carries activity.
+function wireFor(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  events: boolean,
+) {
+  const encoder = new TextEncoder();
+  return {
+    text(v: string) {
+      controller.enqueue(encoder.encode(events ? encodeEvent({ t: "text", v }) : v));
+    },
+    activity(id: string, tool: string, state: ActivityState, action?: CoachAction) {
+      const label = activityLabel(tool);
+      if (!events || !label) return;
+      controller.enqueue(
+        encoder.encode(encodeEvent({ t: "activity", id, tool, state, label, action })),
+      );
+    },
+  };
+}
+
+// The wire format for a chat turn, real or mock: a streamed body (plain text,
+// or NDJSON events when the client opted in) and the conversation id in a header.
 function streamedReply(
   readable: ReadableStream<Uint8Array>,
   conversationId: string,
+  events: boolean,
 ): Response {
   return new Response(readable, {
     headers: {
-      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Type": events ? EVENT_STREAM_CONTENT_TYPE : "text/plain; charset=utf-8",
       "Cache-Control": "no-cache",
       "X-Conversation-Id": conversationId,
     },
@@ -547,6 +590,7 @@ async function mockCoachTurn(
   userId: string,
   conversationId: string,
   message: string,
+  events: boolean,
 ): Promise<Response> {
   const plan = planMockReply(message);
   if (plan.triggers.error) {
@@ -559,21 +603,36 @@ async function mockCoachTurn(
 
   await saveMessage(userId, conversationId, "user", message);
 
-  const encoder = new TextEncoder();
+  // "/tool" in the message plays a tool call through the event format: a
+  // running line, then a confirmation. Nothing is written to the calendar.
+  const fakeTool = /(^|\s)\/tool(\s|$)/i.test(message);
   // Stop on either signal: the request's abort, or the body being cancelled.
   const stop = new AbortController();
   request.signal.addEventListener("abort", () => stop.abort(), { once: true });
 
   const readable = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const wire = wireFor(controller, events);
       try {
+        if (fakeTool) {
+          await pause(plan.firstDelayMs, stop.signal);
+          wire.activity("mock-tool", "add_workout", "start");
+          await pause(1500, stop.signal);
+          if (stop.signal.aborted) return;
+          wire.activity("mock-tool", "add_workout", "done", {
+            kind: "workout_added",
+            name: "Mock easy swim (not saved)",
+            date: new Date().toISOString().slice(0, 10),
+            discipline: "swim",
+          });
+        }
         for (let i = 0; i < plan.chunks.length; i++) {
           await pause(i === 0 ? plan.firstDelayMs : plan.chunkDelayMs, stop.signal);
           if (stop.signal.aborted) return;
           if (plan.failAfterChunks !== null && i >= plan.failAfterChunks) {
             throw new Error("Mock coach: simulated stream failure (/cutoff)");
           }
-          controller.enqueue(encoder.encode(plan.chunks[i]));
+          wire.text(plan.chunks[i]);
         }
         await saveMessage(userId, conversationId, "assistant", [
           { type: "text", text: plan.reply },
@@ -596,5 +655,5 @@ async function mockCoachTurn(
     },
   });
 
-  return streamedReply(readable, conversationId);
+  return streamedReply(readable, conversationId, events);
 }
