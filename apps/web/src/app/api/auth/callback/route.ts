@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { createLogger, TRAINING_HISTORY_WEEKS } from "@trihards/core";
+import { anonLimiter, createLogger, TRAINING_HISTORY_WEEKS } from "@trihards/core";
 import { getDb, licenses, users } from "@trihards/db";
 import { exchangeCodeForTokens, refreshAfterResponse } from "@/lib/strava";
 import { getSession } from "@/lib/session";
@@ -8,7 +8,7 @@ import { resolveSession } from "@/lib/auth";
 import { createMobileAuthCode } from "@/lib/mobile-auth-codes";
 import { saveStravaTokens } from "@/lib/strava-tokens";
 import { decodeState, OAUTH_STATE_COOKIE } from "@/lib/oauth-state";
-import { appOrigin } from "@/lib/api";
+import { appOrigin, clientIp, withLimit } from "@/lib/api";
 
 const log = createLogger("auth:callback");
 
@@ -23,6 +23,12 @@ function clearStateCookie(res: NextResponse): NextResponse {
 }
 
 export async function GET(request: NextRequest) {
+  // Every call that gets past the state check posts to Strava's token endpoint
+  // with the app's credentials, and a signed state stays valid for ten
+  // minutes, so the redeeming side is metered as well as the minting side.
+  const limited = await withLimit(anonLimiter(), `callback:${clientIp(request)}`);
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const error = searchParams.get("error");

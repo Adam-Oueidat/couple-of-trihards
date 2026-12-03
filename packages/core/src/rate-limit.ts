@@ -163,3 +163,15 @@ export function anonLimiter(): Limiter {
 export function syncLimiter(): Limiter {
   return (_sync ??= makeLimiter("rl:sync", 10, 15 * 60 * 1000, "15 m"));
 }
+
+let _stravaRead: Limiter | null = null;
+
+/**
+ * Opening an activity that is not cached costs two Strava reads (detail and
+ * streams) from the same app-wide budget, so those opens get a per-user budget
+ * of their own: 15 in 15 minutes is 30 reads, a share of the 100 that leaves
+ * room for everyone else. Cached opens are not counted.
+ */
+export function stravaReadLimiter(): Limiter {
+  return (_stravaRead ??= makeLimiter("rl:strava-read", 15, 15 * 60 * 1000, "15 m"));
+}

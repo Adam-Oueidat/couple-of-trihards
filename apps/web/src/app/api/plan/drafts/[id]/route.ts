@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { analyzeLimiter, defaultLimiter, parseDraftEdit, parseRevisionRequest } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (limited) return limited;
 
   const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+  const body = await readJson(request).catch(() => ({}));
   if (body?.action === "discard") {
     return (await discardDraft(auth.userId, id))
       ? NextResponse.json({ ok: true })

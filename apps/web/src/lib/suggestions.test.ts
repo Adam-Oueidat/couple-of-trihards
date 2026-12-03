@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// Workout dates must be near today, so the clock is pinned to the fixtures'.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-09-22T12:00:00Z") });
 import type {
   PlanOverrideMap,
   SuggestedSession,

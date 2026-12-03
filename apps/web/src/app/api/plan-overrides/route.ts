@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { defaultLimiter } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
   const g = await gate();
   if (g.error) return g.error;
   try {
-    const input = validateOverrideInput(await request.json());
+    const input = validateOverrideInput(await readJson(request));
     const result = await setOverride(g.userId, input);
     return NextResponse.json(result ?? { cleared: true });
   } catch (err) {

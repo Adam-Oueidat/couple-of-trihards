@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { defaultLimiter } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
     const goal = await addGoal(auth.userId, body.text);
     return NextResponse.json(goal, { status: 201 });
   } catch (err) {
@@ -39,7 +40,7 @@ export async function PATCH(request: NextRequest) {
 
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request).catch(() => null);
   if (typeof body?.archived !== "boolean") {
     return NextResponse.json({ error: "archived must be true or false" }, { status: 400 });
   }

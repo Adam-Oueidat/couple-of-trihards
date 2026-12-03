@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import {
   createLogger,
   defaultLimiter,
@@ -74,7 +75,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if ("response" in r) return r.response;
   const { auth, activityId, activity } = r;
 
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request).catch(() => null);
   if (typeof body?.text !== "string") {
     return NextResponse.json({ error: "text must be a string" }, { status: 400 });
   }
@@ -102,7 +103,11 @@ export async function PUT(request: NextRequest, { params }: Params) {
       learnFromAthlete(auth.userId, {
         source: "activity_note",
         date: activity.start_date_local.split("T")[0],
-        text: `On their activity "${activity.name}" they wrote a private note: ${note.text}`,
+        // Only the note is the athlete's own words. The activity's name comes
+        // from Strava (a sync app or a group activity can set it), and this
+        // pass may update and retire notes, so the name stays out of it; the
+        // date and sport say which session the note is about.
+        text: `On their ${activity.sport_type} that day they wrote a private note: ${note.text}`,
       });
     // The learning is a model call and this route is on the generous default
     // limit, so it has its own budget. Over it, the note is saved and the

@@ -1,5 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_ANON_JSON_BYTES, readJson } from "@/lib/request-body";
 import { anonLimiter, createLogger } from "@trihards/core";
 import { getDb, licenses } from "@trihards/db";
 import { clientIp, withLimit } from "@/lib/api";
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
   const limited = await withLimit(anonLimiter(), `mobile-token:${clientIp(request)}`);
   if (limited) return limited;
 
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request, MAX_ANON_JSON_BYTES).catch(() => null);
   const code = typeof body?.code === "string" ? body.code : "";
   const verifier = body?.code_verifier;
   if (!code || code.length > 256 || !isValidCodeVerifier(verifier)) {

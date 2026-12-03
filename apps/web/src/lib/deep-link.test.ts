@@ -39,3 +39,13 @@ describe("isAllowedRedirect", () => {
     expect(isAllowedRedirect("trilogx://callback")).toBe(false);
   });
 });
+
+describe("isAllowedRedirect hygiene", () => {
+  it("refuses a redirect with a line break, a space or excessive length", () => {
+    delete process.env.MOBILE_DEEP_LINK_SCHEME;
+    expect(isAllowedRedirect("trilog://auth")).toBe(true);
+    expect(isAllowedRedirect("trilog://auth\nforged")).toBe(false);
+    expect(isAllowedRedirect("trilog://auth x")).toBe(false);
+    expect(isAllowedRedirect(`trilog://${"a".repeat(600)}`)).toBe(false);
+  });
+});

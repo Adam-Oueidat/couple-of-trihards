@@ -1,6 +1,7 @@
 import { isDateNear } from "@trihards/core";
 import Anthropic from "@anthropic-ai/sdk";
 import { NextRequest } from "next/server";
+import { readJson } from "@/lib/request-body";
 import {
   chatLimiter,
   COACH_MODEL,
@@ -178,7 +179,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   // Malformed JSON is the client's mistake: a 400, not a 500.
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request).catch(() => null);
   if (!body || !isValidMessages(body.messages)) {
     return new Response(JSON.stringify({ error: "Invalid messages" }), {
       status: 400,

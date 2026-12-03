@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { analyzeLimiter, defaultLimiter, parsePlanRequest, TRAINING_HISTORY_WEEKS } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   const activities = await getRecentActivities(auth, TRAINING_HISTORY_WEEKS);
   let planRequest;
   try {
-    planRequest = parsePlanRequest(await request.json(), resolveToday(undefined, activities));
+    planRequest = parsePlanRequest(await readJson(request), resolveToday(undefined, activities));
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Invalid request" },

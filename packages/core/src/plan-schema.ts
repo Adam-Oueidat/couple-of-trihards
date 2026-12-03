@@ -143,6 +143,8 @@ function requireDate(value: unknown, field: string): string {
   const parsed = new Date(`${raw}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime())) fail(`${field} is not a real date`);
   if (parsed.toISOString().slice(0, 10) !== raw) fail(`${field} is not a real date`);
+  // Plan dates drive week-by-week loops on every dashboard render.
+  if (raw < "2000-01-01" || raw > "2100-12-31") fail(`${field} is outside 2000-2100`);
   return raw;
 }
 

@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// Override dates must be near today, so the clock is pinned to the fixtures'.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-04T12:00:00Z") });
 
 // getDb() reads this lazily on first call and caches the connection, so setting
 // it before any test body runs is enough to keep everything in memory.
@@ -314,6 +317,10 @@ describe("validateOverrideInput", () => {
       validateOverrideInput({ ...base, skipped: true, skipReason: "x".repeat(500) })
         .skipReason,
     ).toHaveLength(300);
+  });
+
+  it("rejects a new date years away", () => {
+    expect(() => validateOverrideInput({ ...base, newDate: "9998-12-30" })).toThrow(/newDate/);
   });
 
   it("rejects a negative or non-finite distance but allows zero", () => {
