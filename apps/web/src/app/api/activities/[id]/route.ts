@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { activityMetrics, createLogger, defaultLimiter } from "@trihards/core";
-import { getActivityDetail, getActivityStreams, getAthleteDetail } from "@/lib/strava";
+import {
+  activityMetrics,
+  createLogger,
+  defaultLimiter,
+  observedMaxHr,
+  resolveZoneModel,
+  TRAINING_HISTORY_WEEKS,
+} from "@trihards/core";
+import {
+  getActivityDetail,
+  getActivityStreams,
+  getAthleteDetail,
+  getAthleteZones,
+  getRecentActivities,
+} from "@/lib/strava";
 import { ownsActivity } from "@/lib/activity-access";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -33,20 +46,27 @@ export async function GET(
   }
 
   try {
-    const [activity, streams, analysis, athlete] = await Promise.all([
+    const [activity, streams, analysis, athlete, athleteZones, history] = await Promise.all([
       getActivityDetail(auth, activityId),
       getActivityStreams(auth, activityId),
       getAnalysis(auth.userId, activityId),
       // FTP and weight turn power into intensity, TSS and W/kg. Cached, and
       // allowed to fail: a ride without them still has its watts.
       getAthleteDetail(auth).catch(() => null),
+      // Heart-rate zones colour the session's shape and its HR figures. Both
+      // reads are cached (the ownership check above already loaded the
+      // history) and both may fail: the modal then simply stays uncoloured.
+      getAthleteZones(auth).catch(() => null),
+      getRecentActivities(auth, TRAINING_HISTORY_WEEKS).catch(() => []),
     ]);
     await updatePersonalBests(auth.userId, activity);
     const metrics = activityMetrics(activity, streams, {
       ftp: athlete?.ftp,
       weight: athlete?.weight,
     });
-    return NextResponse.json({ activity, streams, analysis, metrics });
+    const zones = resolveZoneModel(athleteZones, observedMaxHr(history));
+    const hrZoneFloors = zones.source === "none" ? null : zones.floors;
+    return NextResponse.json({ activity, streams, analysis, metrics, hrZoneFloors });
   } catch (err) {
     log.error("failed to fetch activity detail", err);
     return NextResponse.json(

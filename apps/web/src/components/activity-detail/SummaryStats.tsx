@@ -5,6 +5,11 @@ import { Fragment } from "react";
 export interface SummaryStat {
   label: string;
   value: string;
+  /**
+   * A colour per part of the figure ("157 / 183" has two), for the few
+   * figures that sit in an intensity zone. Everything else stays neutral.
+   */
+  tones?: (string | undefined)[];
 }
 
 // Units as the modal's formatters write them, longest first so "km/h" is not
@@ -46,7 +51,9 @@ export function splitUnit(value: string): { figure: string; unit: string | null 
  * The figures of an activity: one ruled grid rather than a box per number, so
  * the eye lands on the figures and not on thirteen identical frames. Figures
  * are set large in the data face; units and the slash of a pair ("157 / 183")
- * are small and muted, since they are the same on every activity.
+ * are small and muted, since they are the same on every activity. A figure
+ * that sits in an intensity zone (heart rate, power, IF) is set in that zone's
+ * colour, so a hard session reads differently from an easy one at a glance.
  *
  * `lead` is the headline row at the top of the modal, a step larger than the
  * sport-specific groups below it.
@@ -74,7 +81,7 @@ export function SummaryStats({ stats, lead = false }: { stats: SummaryStat[]; le
                 {parts.map((p, i) => (
                   <Fragment key={i}>
                     {i > 0 && <span className="px-1 text-gray-600">/</span>}
-                    {p}
+                    {s.tones?.[i] ? <span style={{ color: s.tones[i] }}>{p}</span> : p}
                   </Fragment>
                 ))}
               </span>

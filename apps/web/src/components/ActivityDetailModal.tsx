@@ -34,7 +34,11 @@ import {
   noteChangedSinceAnalysis,
   type ActivityNoteResponse,
 } from "./activity-detail/ActivityNote";
-import { SummaryStats } from "./activity-detail/SummaryStats";
+import { SummaryStats, type SummaryStat } from "./activity-detail/SummaryStats";
+import { SessionShape } from "./activity-detail/SessionShape";
+import { hrZoneOf, sessionShape, validHrFloors, zoneInk } from "./activity-detail/zones";
+import { DisciplineGlyph } from "./DisciplineGlyph";
+import { DISCIPLINE_INK } from "./workout/DisciplineTag";
 import { SportMetrics } from "./activity-detail/SportMetrics";
 import { LapsSection } from "./activity-detail/LapsSection";
 import { SplitsSection } from "./activity-detail/SplitsSection";
@@ -118,7 +122,13 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
 
   // Strength has no distance or pace; its tiles start at time.
   const hasDistance = discipline !== "strength" && activity.distance > 0;
-  const stats: { label: string; value: string }[] = [
+  const ftp = data?.metrics?.kind === "ride" ? data.metrics.ftp : null;
+  const hrFloors = validHrFloors(data?.hrZoneFloors) ? data.hrZoneFloors : null;
+  const shape = sessionShape(points, { isRide, ftp, hrFloors });
+  const hrInk = (bpm: number | undefined) =>
+    hrFloors && bpm ? zoneInk(hrZoneOf(bpm, hrFloors)) : undefined;
+
+  const stats: SummaryStat[] = [
     ...(hasDistance
       ? [
           {
@@ -143,6 +153,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
           {
             label: "Avg / max HR",
             value: `${activity.average_heartrate.toFixed(0)} / ${activity.max_heartrate?.toFixed(0) ?? "-"} bpm`,
+            tones: [hrInk(activity.average_heartrate), hrInk(activity.max_heartrate)],
           },
         ]
       : []),
@@ -161,9 +172,14 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
       />
       <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto">
         <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-700 px-6 py-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-white font-medium text-lg leading-tight">
-              {activity.name}
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-white font-medium text-lg leading-tight">
+              <DisciplineGlyph
+                discipline={discipline}
+                size={18}
+                className={`flex-shrink-0 ${DISCIPLINE_INK[discipline] ?? DISCIPLINE_INK.other}`}
+              />
+              <span className="min-w-0">{activity.name}</span>
             </h2>
             <p className="meta mt-1">
               {DETAIL_DATE_FMT.format(activityDay(activity.start_date_local))}
@@ -191,6 +207,8 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
             </p>
           )}
 
+          {shape && <SessionShape shape={shape} ftp={ftp} />}
+
           <SummaryStats stats={stats} lead />
 
           {data?.metrics && <SportMetrics metrics={data.metrics} />}
@@ -209,7 +227,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
           <StreamCharts
             points={points}
             isRide={isRide}
-            ftp={data?.metrics?.kind === "ride" ? data.metrics.ftp : null}
+            ftp={ftp}
           />
 
           {hasLaps && (

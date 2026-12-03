@@ -50,6 +50,9 @@
   --zone-3: #0f9a6e; /* tempo — green */
   --zone-4: #d27406; /* threshold — amber */
   --zone-5: #dc2626; /* VO2 / max — red */
+  /* Power only: Coggan has two zones above VO2 max. */
+  --zone-6: #be185d; /* anaerobic — magenta */
+  --zone-7: #7c3aed; /* neuromuscular — violet */
 
   --err: #b91c1c;
   --warn: #8a6400;
@@ -90,6 +93,8 @@
   --zone-3: #34d399; /* tempo — green */
   --zone-4: #fbbf24; /* threshold — amber */
   --zone-5: #f87171; /* VO2 / max — red */
+  --zone-6: #f472b6; /* anaerobic — magenta */
+  --zone-7: #c084fc; /* neuromuscular — violet */
 
   --err: #f87171;
   --warn: #facc15;
