@@ -165,6 +165,27 @@ export const analyses = sqliteTable(
   (t) => [uniqueIndex("analyses_user_activity_uq").on(t.userId, t.activityId)],
 );
 
+// The athlete's own private note on one of their activities ("cut it short,
+// calf was tight"). Never sent to Strava. The coach analysis of the activity
+// reads it, and saving it hands it to learnFromAthlete like anything else the
+// athlete said. `activity_id` is text for the same reason as in `analyses`.
+export const activityNotes = sqliteTable(
+  "activity_notes",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    activityId: text("activity_id").notNull(),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: integer("updated_at")
+      .notNull()
+      .$defaultFn(() => Math.floor(Date.now() / 1000)),
+  },
+  (t) => [uniqueIndex("activity_notes_user_activity_uq").on(t.userId, t.activityId)],
+);
+
 export const goals = sqliteTable(
   "goals",
   {
@@ -543,6 +564,7 @@ export type NewTrainingPlanRow = typeof trainingPlans.$inferInsert;
 export type PersonalBest = typeof personalBests.$inferSelect;
 export type PbSyncState = typeof pbSyncState.$inferSelect;
 export type Analysis = typeof analyses.$inferSelect;
+export type ActivityNoteRow = typeof activityNotes.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type StravaToken = typeof stravaTokens.$inferSelect;

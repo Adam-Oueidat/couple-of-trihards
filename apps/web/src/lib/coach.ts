@@ -36,6 +36,7 @@ import {
 import { getPersonalBests, type PersonalBest } from "./personal-bests";
 import { resolveToday } from "./coach-dates";
 import { getQualityProfiles } from "./quality-scan";
+import { notePromptSection } from "./activity-notes";
 
 export { localDateOf, resolveToday } from "./coach-dates";
 
@@ -524,7 +525,10 @@ function formatPaceFromSpeed(metersPerSecond: number): string {
 export function buildActivityAnalysisRequest(
   detail: DetailedActivity,
   metrics: ActivityMetrics | null = null,
+  // The athlete's private TriLog note on this activity (lib/activity-notes.ts).
+  note: string | null = null,
 ): string {
+  const noteSection = notePromptSection(note);
   const discipline = getDiscipline(detail);
   const isRide = discipline === "ride";
   const dist =
@@ -605,7 +609,7 @@ ${detail.total_elevation_gain ? `Elevation gain: ${Math.round(detail.total_eleva
 ${detail.suffer_score ? `Suffer score: ${detail.suffer_score}` : ""}
 ${metrics ? describeActivityMetrics(metrics) : ""}
 ${detail.description ? `Athlete notes: ${detail.description}` : ""}
-${laps ? `\nLaps (as recorded):\n${laps}` : ""}
+${noteSection ? `\n${noteSection}\n` : ""}${laps ? `\nLaps (as recorded):\n${laps}` : ""}
 ${splits ? `\nSplits:\n${splits}` : ""}
 ${efforts ? `\nBest efforts:\n${efforts}` : ""}
 
