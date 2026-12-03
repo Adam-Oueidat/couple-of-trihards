@@ -10,6 +10,8 @@ export interface SummaryStat {
    * figures that sit in an intensity zone. Everything else stays neutral.
    */
   tones?: (string | undefined)[];
+  /** The value is a name (the gear), not a figure: set it as ordinary text. */
+  text?: boolean;
 }
 
 // Units as the modal's formatters write them, longest first so "km/h" is not
@@ -67,6 +69,16 @@ export function SummaryStats({ stats, lead = false }: { stats: SummaryStat[]; le
   return (
     <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-gray-700 bg-gray-700 sm:grid-cols-4">
       {stats.map((s) => {
+        if (s.text) {
+          return (
+            <div key={s.label} className="min-w-0 bg-gray-900 px-4 py-3">
+              <dt className="text-xs leading-4 text-gray-500">{s.label}</dt>
+              <dd className={`mt-1 text-sm text-white ${lead ? "leading-8" : "leading-7"}`}>
+                <span className="inline-block align-middle leading-5">{s.value}</span>
+              </dd>
+            </div>
+          );
+        }
         const { figure, unit } = splitUnit(s.value);
         const parts = figure.split(" / ");
         return (

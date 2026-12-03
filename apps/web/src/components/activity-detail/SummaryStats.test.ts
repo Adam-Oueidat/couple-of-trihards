@@ -23,3 +23,25 @@ describe("splitUnit", () => {
     expect(splitUnit("0.70 / -")).toEqual({ figure: "0.70 / -", unit: null });
   });
 });
+
+describe("a text value", () => {
+  it("is set as ordinary text, not in the large figure face", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { SummaryStats } = await import("./SummaryStats");
+    const html = renderToStaticMarkup(
+      createElement(SummaryStats, {
+        lead: true,
+        stats: [
+          { label: "Distance", value: "5.28 km" },
+          { label: "Gear", value: "Adidas Evo SL", text: true },
+        ],
+      }),
+    );
+    const gear = html.slice(html.indexOf("Gear"));
+    expect(gear).toContain("Adidas Evo SL");
+    expect(gear).toContain("text-sm");
+    expect(gear).not.toContain("font-data");
+    expect(html.slice(0, html.indexOf("Gear"))).toContain("font-data");
+  });
+});
