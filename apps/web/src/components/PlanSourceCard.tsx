@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import type { Discipline, TrainingPlan } from "@trihards/core";
 import { racePhase } from "@trihards/core";
 import type { PlanSummary } from "@/lib/training-plans";
-import { DisciplineGlyph } from "./DisciplineGlyph";
-import { DISCIPLINE_PILL } from "./discipline-pill";
+import { DisciplineTag } from "./workout/DisciplineTag";
 import { SectionLabel } from "./SectionLabel";
 
 interface Props {
@@ -32,7 +31,7 @@ const ACCEPT = ".pdf,.md,.txt,application/pdf,text/markdown,text/plain";
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
 // The locale stays pinned to en-US, so this is not a behaviour change.
-const PLAN_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+const PLAN_DATE_FMT = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   day: "numeric",
   year: "numeric",
@@ -340,9 +339,6 @@ function PlanDisciplinePill({ discipline }: { discipline: string }) {
   const resolved: Discipline =
     discipline === "ride" || discipline === "swim" ? discipline : "run";
   return (
-    <Pill className={`capitalize ${DISCIPLINE_PILL[resolved] ?? ""}`}>
-      <DisciplineGlyph discipline={resolved} size={12} />
-      {discipline}
-    </Pill>
+    <DisciplineTag discipline={resolved} />
   );
 }

@@ -16,6 +16,7 @@ import {
 } from "@trihards/core";
 import type { PlanEdits } from "./usePlanEdits";
 import { DisciplineGlyph } from "./DisciplineGlyph";
+import { DISCIPLINE_INK } from "./workout/DisciplineTag";
 import { PlanCompleteCard, type PlanDetailView } from "./PlanCompleteCard";
 import { MissedSessions } from "./MissedSessions";
 import { MisdatedReview } from "./MisdatedReview";
@@ -492,7 +493,7 @@ function SportProgress({ sport, t, week, unit }: { sport: TrainingDiscipline; t:
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
         <span className="inline-flex items-center gap-2 text-gray-200">
-          <DisciplineGlyph discipline={sport} size={13} />
+          <DisciplineGlyph discipline={sport} size={14} className={DISCIPLINE_INK[sport]} />
           {SPORT_LABEL[sport]}
         </span>
         <span className="font-data text-xs text-gray-400">

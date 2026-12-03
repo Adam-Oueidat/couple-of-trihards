@@ -12,7 +12,7 @@ import { formatMetres } from "./distance";
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
 // The locale stays pinned to en-US, so this is not a behaviour change.
-const WEEK_START_FMT = new Intl.DateTimeFormat("en-US", {
+const WEEK_START_FMT = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   day: "numeric",
 });

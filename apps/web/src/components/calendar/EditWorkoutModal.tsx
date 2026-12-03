@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { TRAINING_DISCIPLINES, type TrainingDiscipline } from "@trihards/core";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
+import { DISCIPLINE_INK } from "../workout/DisciplineTag";
 
 export interface EditWorkoutFormState {
   id: string;
@@ -53,7 +53,7 @@ export function EditWorkoutModal({
         </button>
         <h3 className="text-base text-white font-medium mb-4 pr-8">
           Edit workout ·{" "}
-          {new Date(editWorkoutForm.date + "T12:00:00").toLocaleDateString("en-US", {
+          {new Date(editWorkoutForm.date + "T12:00:00").toLocaleDateString("en-GB", {
             weekday: "short",
             month: "short",
             day: "numeric",
@@ -80,11 +80,11 @@ export function EditWorkoutModal({
                 onClick={() => setEditWorkoutForm({ ...editWorkoutForm, discipline: d })}
                 className={`flex-1 h-8 rounded-lg text-xs font-medium border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                   editWorkoutForm.discipline === d
-                    ? DISCIPLINE_PILL[d]
-                    : "border-gray-700 text-gray-500"
+                    ? "border-gray-600 bg-gray-800 text-white"
+                    : "border-gray-700 text-gray-500 hover:text-white"
                 }`}
               >
-                <DisciplineGlyph discipline={d} size={12} />
+                <DisciplineGlyph discipline={d} size={14} className={DISCIPLINE_INK[d]} />
                 {d}
               </button>
             ))}

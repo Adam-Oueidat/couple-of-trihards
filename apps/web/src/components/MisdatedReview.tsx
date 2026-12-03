@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatDuration, type MisdatedSession } from "@trihards/core";
 import type { PlanEdits } from "./usePlanEdits";
 
-const DATE_FMT = new Intl.DateTimeFormat("en-US", {
+const DATE_FMT = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   month: "short",
   day: "numeric",

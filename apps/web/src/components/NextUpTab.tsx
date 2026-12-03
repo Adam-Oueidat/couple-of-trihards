@@ -8,7 +8,6 @@ import {
   EASY_VOLUME,
   formatDuration,
   isHardSuggestion,
-  SUGGEST_DISCIPLINE_LABEL,
   type ConflictAction,
   type EasyOption,
   type ScheduleConflict,
@@ -17,6 +16,7 @@ import {
   type TriDiscipline,
 } from "@trihards/core";
 import { DisciplineGlyph } from "./DisciplineGlyph";
+import { DisciplineTag, DISCIPLINE_INK } from "./workout/DisciplineTag";
 import { SectionLabel } from "./SectionLabel";
 import { WorkoutProfile } from "./WorkoutProfile";
 
@@ -27,11 +27,6 @@ interface Payload {
   easy?: EasyOption[];
 }
 
-const DISCIPLINE_COLOR: Record<TriDiscipline, string> = {
-  swim: "var(--swim)",
-  ride: "var(--ride)",
-  run: "var(--run)",
-};
 
 /**
  * How firmly the ranking stands behind a suggestion.
@@ -523,12 +518,7 @@ function SuggestionHeader({ s, large = false }: { s: Suggestion; large?: boolean
         <div className="flex flex-wrap items-center gap-2">
           <span className={`tag ${badge.cls}`}>{badge.label}</span>
           {s.session && (
-            <span className="tag text-gray-300">
-              <span style={{ color: DISCIPLINE_COLOR[s.session.discipline] }}>
-                <DisciplineGlyph discipline={s.session.discipline} size={16} />
-              </span>
-              {SUGGEST_DISCIPLINE_LABEL[s.session.discipline]}
-            </span>
+            <DisciplineTag discipline={s.session.discipline} />
           )}
         </div>
         <h3
@@ -626,9 +616,7 @@ function EasyMode({
                 : "text-gray-500 hover:text-white"
             }`}
           >
-            <span style={{ color: DISCIPLINE_COLOR[x.discipline] }}>
-              <DisciplineGlyph discipline={x.discipline} size={16} />
-            </span>
+            <DisciplineGlyph discipline={x.discipline} size={14} className={DISCIPLINE_INK[x.discipline]} />
             {EASY_LABEL[x.discipline]}
           </button>
         ))}

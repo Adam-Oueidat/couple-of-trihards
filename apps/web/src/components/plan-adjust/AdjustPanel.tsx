@@ -7,6 +7,7 @@ import { fetcher } from "@/lib/fetcher";
 import type { AdjustmentView } from "@/lib/plan-adjustments";
 import type { PlanSummary } from "@/lib/training-plans";
 import { DisciplineGlyph } from "../DisciplineGlyph";
+import { DISCIPLINE_INK } from "../workout/DisciplineTag";
 
 const KEY = "/api/plan/adjustments";
 
@@ -16,7 +17,7 @@ const EXAMPLES = [
   "I can't train on Tuesdays any more",
 ];
 
-const DATE_FMT = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const DATE_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "short", month: "short", day: "numeric" });
 const fmt = (iso: string) => DATE_FMT.format(new Date(`${iso}T12:00:00`));
 
 type SessionLike = { name: string; discipline?: "swim" | "ride" | "run" | "strength"; km: number; durationMin?: number };
@@ -29,7 +30,7 @@ function label(s: SessionLike): string {
 function Session({ s, struck = false }: { s: SessionLike; struck?: boolean }) {
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 ${struck ? "text-gray-500 line-through" : "text-white"}`}>
-      {s.discipline && <DisciplineGlyph discipline={s.discipline} size={12} className="shrink-0" />}
+      {s.discipline && <DisciplineGlyph discipline={s.discipline} size={14} className={`shrink-0 ${DISCIPLINE_INK[s.discipline]}`} />}
       <span className="truncate">{label(s)}</span>
     </span>
   );

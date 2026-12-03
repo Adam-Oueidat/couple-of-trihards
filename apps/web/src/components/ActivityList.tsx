@@ -3,7 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { StravaActivity } from "@trihards/core";
-import { getDiscipline, formatDuration, formatPace, activityDay } from "@trihards/core";
+import { getDiscipline, activityDay } from "@trihards/core";
 // Rendered only after a row is clicked, and it carries three recharts charts.
 // No loading placeholder: the modal is already conditional, so there is no
 // layout to shift.
@@ -11,9 +11,8 @@ const ActivityDetailModal = dynamic(
   () => import("./ActivityDetailModal").then((m) => m.ActivityDetailModal),
   { ssr: false },
 );
-import { DisciplineGlyph } from "./DisciplineGlyph";
-import { formatActivityDistance } from "./distance";
-import { DISCIPLINE_STRIPE } from "./discipline-pill";
+import { DisciplineTag } from "./workout/DisciplineTag";
+import { ActivityStats } from "./workout/ActivityStats";
 
 interface Props {
   activities: StravaActivity[];
@@ -34,34 +33,10 @@ function sortValue(act: StravaActivity, key: SortKey): number {
   return new Date(act.start_date).getTime();
 }
 
-const DISCIPLINE_CONFIG = {
-  run: {
-    label: "Run",
-    badge: "bg-green-500/15 text-green-400 border-green-500/30",
-  },
-  ride: {
-    label: "Ride",
-    badge: "bg-blue-500/15 text-blue-400 border-blue-500/30",
-  },
-  swim: {
-    label: "Swim",
-    badge: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
-  },
-  strength: {
-    label: "Strength",
-    badge: "bg-purple-500/15 text-purple-400 border-purple-500/30",
-  },
-  other: {
-    label: "Other",
-    badge: "bg-gray-500/15 text-gray-400 border-gray-500/30",
-  },
-};
-
-
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
 // The locale stays pinned to en-US, so this is not a behaviour change.
-const LIST_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+const LIST_DATE_FMT = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   month: "short",
   day: "numeric",
@@ -124,19 +99,16 @@ export function ActivityList({ activities, sortable = false }: Props) {
       <div className="space-y-2">
         {sorted.map((act) => {
         const discipline = getDiscipline(act);
-        const cfg = DISCIPLINE_CONFIG[discipline];
         return (
           <button
             type="button"
             key={act.id}
             onClick={() => setSelected(act)}
-            className={`w-full text-left flex items-center gap-3 sm:gap-4 p-3 rounded-lg border border-gray-700 border-l-[3px] ${DISCIPLINE_STRIPE[discipline]} bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500`}
+            className="w-full text-left flex items-center gap-3 sm:gap-4 p-3 rounded-lg border border-gray-700 bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
-            <span
-              className={`flex-shrink-0 inline-flex h-6 items-center justify-center gap-1.5 px-2 text-xs font-medium rounded-md border ${cfg.badge}`}
-            >
-              <DisciplineGlyph discipline={discipline} size={14} />
-              {cfg.label}
+            {/* Fixed width so names start on one line down the list. */}
+            <span className="flex w-[92px] flex-shrink-0">
+              <DisciplineTag discipline={discipline} />
             </span>
 
             <div className="flex-1 min-w-0">
@@ -144,36 +116,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
               <p className="meta">{formatDate(act.start_date_local)}</p>
             </div>
 
-            <div className="flex items-center gap-6 text-sm font-data tabular-nums flex-shrink-0">
-              <div className="text-right">
-                {/* Strength has no distance: its headline figure is time. */}
-                <p className="text-white font-medium">
-                  {discipline === "strength" ? formatDuration(act.moving_time / 60) : formatActivityDistance(act, 2)}
-                </p>
-                <p className="meta">{discipline === "strength" ? "time" : "distance"}</p>
-              </div>
-              {/* Strength already leads with its time and has no pace. */}
-              {discipline !== "strength" && (
-                <>
-                  <div className="text-right hidden sm:block">
-                    <p className="text-gray-300">
-                      {formatDuration(act.moving_time / 60)}
-                    </p>
-                    <p className="meta">time</p>
-                  </div>
-                  <div className="text-right hidden md:block">
-                    <p className="text-gray-300">{formatPace(act)}</p>
-                    <p className="meta">pace</p>
-                  </div>
-                </>
-              )}
-              {act.average_heartrate && (
-                <div className="text-right hidden lg:block">
-                  <p className="text-gray-300">{act.average_heartrate.toFixed(0)} bpm</p>
-                  <p className="meta">avg HR</p>
-                </div>
-              )}
-            </div>
+            <ActivityStats activity={act} variant="columns" />
           </button>
         );
         })}

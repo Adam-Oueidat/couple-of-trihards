@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { TRAINING_DISCIPLINES, type TrainingDiscipline } from "@trihards/core";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
+import { DISCIPLINE_INK } from "../workout/DisciplineTag";
 
 export interface AddFormState {
   date: string;
@@ -38,7 +38,7 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
       <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm p-6">
         <h3 className="text-base text-white font-medium mb-4">
           Add workout ·{" "}
-          {new Date(form.date + "T12:00:00").toLocaleDateString("en-US", {
+          {new Date(form.date + "T12:00:00").toLocaleDateString("en-GB", {
             weekday: "short",
             month: "short",
             day: "numeric",
@@ -54,11 +54,11 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
                 onClick={() => setForm({ ...form, discipline: d })}
                 className={`flex-1 h-8 rounded-lg text-xs font-medium border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                   form.discipline === d
-                    ? DISCIPLINE_PILL[d]
-                    : "border-gray-700 text-gray-500"
+                    ? "border-gray-600 bg-gray-800 text-white"
+                    : "border-gray-700 text-gray-500 hover:text-white"
                 }`}
               >
-                <DisciplineGlyph discipline={d} size={12} />
+                <DisciplineGlyph discipline={d} size={14} className={DISCIPLINE_INK[d]} />
                 {d}
               </button>
             ))}
