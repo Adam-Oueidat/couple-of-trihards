@@ -206,10 +206,11 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
           week grouping — a label per day would be unreadable and redundant. */}
       <div className="mt-2 h-px bg-gray-700" aria-hidden />
       <div className="mt-2 flex gap-1.5">
-        {recap.weekly.map((week) => (
+        {recap.weekly.map((week, i) => (
           <span
             key={week.start}
-            className="meta flex-1"
+            // Six dates do not fit a phone's width; every other one does.
+            className={`meta flex-1 whitespace-nowrap ${i % 2 === 1 ? "max-sm:invisible" : ""}`}
           >
             {shortWeek(week.start)}
           </span>

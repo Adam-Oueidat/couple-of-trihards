@@ -265,7 +265,7 @@ function WeekChart({
               strokeDasharray={h === 0 ? undefined : "3 4"}
             />
             {h > 0 && (
-              <text x={2} y={CHART_H - (h / top) * CHART_H - 3} fontSize={11} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">
+              <text x={2} y={CHART_H - (h / top) * CHART_H - 3} fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">
                 {h}
                 {unit.kind === "km" ? " km" : "h"}
               </text>

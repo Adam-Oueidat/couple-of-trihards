@@ -553,6 +553,16 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
 
         {/* Ask bar: the way into the coach from every page. Typing and
             sending opens the panel with the question already asked. */}
+        {/* On a phone the bar floats over the page, and the cards behind it
+            showed around its edges and in the gap above the tab bar. A strip
+            of page colour, fading out at the top, sits behind it instead. */}
+        <div
+          aria-hidden
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-[19] h-[calc(156px+env(safe-area-inset-bottom))] transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:hidden ${
+            coachOpen ? "hidden" : ""
+          } ${askHidden ? "opacity-0" : ""}`}
+          style={{ background: "linear-gradient(to top, var(--page) 78%, transparent)" }}
+        />
         <form
           onSubmit={(e) => {
             e.preventDefault();

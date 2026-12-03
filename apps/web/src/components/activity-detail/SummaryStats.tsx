@@ -82,17 +82,17 @@ export function SummaryStats({ stats, lead = false }: { stats: SummaryStat[]; le
         const { figure, unit } = splitUnit(s.value);
         const parts = figure.split(" / ");
         return (
-          <div key={s.label} className="min-w-0 bg-gray-900 px-4 py-3">
+          <div key={s.label} className="min-w-0 bg-gray-900 px-3 py-3 sm:px-4">
             <dt className="text-xs leading-4 text-gray-500">{s.label}</dt>
             <dd className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
               <span
                 className={`font-data tabular-nums text-white ${
-                  lead ? "text-2xl leading-8" : "text-xl leading-7"
+                  lead ? "text-xl leading-7 sm:text-2xl sm:leading-8" : "text-xl leading-7"
                 }`}
               >
                 {parts.map((p, i) => (
                   <Fragment key={i}>
-                    {i > 0 && <span className="px-1 text-gray-600">/</span>}
+                    {i > 0 && <span className="px-0.5 text-gray-600 sm:px-1">/</span>}
                     {s.tones?.[i] ? <span style={{ color: s.tones[i] }}>{p}</span> : p}
                   </Fragment>
                 ))}
