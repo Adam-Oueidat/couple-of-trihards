@@ -37,7 +37,13 @@ import {
   type StartingPoint,
 } from "@trihards/core";
 import { getAthleteDetail, getAthleteZones, getRecentActivities, type StravaIdentity } from "./strava";
-import { getActiveTrainingPlan, type PlanSummary } from "./training-plans";
+import {
+  getActiveTrainingPlan,
+  rowToSummary,
+  trainingPlanInsertIf,
+  trainingPlanRow,
+  type PlanSummary,
+} from "./training-plans";
 import { getOverrides } from "./plan-overrides";
 import { getWorkouts } from "./workouts";
 import { resolveToday } from "./coach-dates";
@@ -679,14 +685,14 @@ export async function saveDraft(userId: string, id: string): Promise<PlanSummary
   const inserted = sql`exists (select 1 from ${trainingPlans} where ${trainingPlans.id} = ${planId})`;
 
   const [, , , [saved]] = await db.batch([
-    db.run(sql`
-      insert into ${trainingPlans} (id, user_id, name, source, discipline, start_date, race_date, race_name, sessions, created_at)
-      select ${planId}, ${userId}, ${raw.name}, ${raw.source}, ${raw.discipline}, ${raw.startDate}, ${raw.raceDate},
-        ${raw.raceName}, ${JSON.stringify(raw.sessions)}, ${now}
-      where exists (
+    trainingPlanInsertIf(
+      db,
+      trainingPlanRow(userId, raw, planId, now),
+      sql`exists (
         select 1 from ${planDrafts}
         where ${planDrafts.id} = ${id} and ${planDrafts.userId} = ${userId} and ${planDrafts.status} = 'ready'
-      )`),
+      )`,
+    ),
     db
       .update(planDrafts)
       .set({ status: "saved", updatedAt: now })
@@ -707,18 +713,7 @@ export async function saveDraft(userId: string, id: string): Promise<PlanSummary
   ]);
   if (!saved) throw new UserFacingError("That draft isn't ready to save.");
   log.info("plan draft saved", { draftId: id, planId: saved.id, revision: row.revision });
-  return {
-    id: saved.id,
-    name: saved.name,
-    source: saved.source,
-    discipline: saved.discipline,
-    startDate: saved.startDate,
-    raceDate: saved.raceDate,
-    raceName: saved.raceName,
-    sessionCount: saved.sessions.length,
-    createdAt: saved.createdAt,
-    isActive: true,
-  };
+  return rowToSummary(saved, true);
 }
 
 /** Start over: the draft goes, with every earlier version of it. */

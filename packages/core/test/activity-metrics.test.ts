@@ -3,6 +3,7 @@ import {
   activityMetrics,
   describeActivityMetrics,
   normalizedPower,
+  outputHrDecoupling,
   peakAverage,
   resampleToSeconds,
   rideMetrics,
@@ -228,5 +229,84 @@ describe("ride splits", () => {
     // 5 + 5 + 2: the 2 km stub is not under a fifth of 5 km, so it stays.
     expect(splits.map((s) => [s.fromKm, s.toKm])).toEqual([[0, 5], [5, 10], [10, 12]]);
     expect(splits[0]).toMatchObject({ movingTime: 600, heartrate: 130, watts: null, elevationDiff: 5 });
+  });
+});
+
+// One method behind every decoupling figure (#116): per-second halves of
+// moving time, 40 minutes minimum, heart rate under 90 left out, a stopped
+// second left out, a coasting second kept. The ride test above (an hour at
+// 200 W and 140 bpm, drift 0) is unchanged by the merge.
+describe("aerobic decoupling", () => {
+  const HOUR = 3600;
+
+  it("is positive when the second half costs more beats for the same output", () => {
+    const out = stream(HOUR, () => 3);
+    const hr = stream(HOUR, (i) => (i < HOUR / 2 ? 140 : 147));
+    // 3/140 against 3/147: 4.8% less speed per beat.
+    expect(outputHrDecoupling(out, hr)).toBe(4.8);
+  });
+
+  it("has no figure under forty minutes of moving time", () => {
+    // Was quoted from 20 minutes on the activity analysis; ten-minute halves
+    // measure the warm-up, not drift.
+    const n = 40 * 60 - 1;
+    expect(outputHrDecoupling(stream(n, () => 200), stream(n, () => 140))).toBeNull();
+    expect(outputHrDecoupling(stream(n + 1, () => 200), stream(n + 1, () => 140))).toBe(0);
+  });
+
+  it("leaves out heart rate under 90", () => {
+    // A strap reading 70 for the first ten minutes would otherwise make the
+    // first half look cheap. Was a 60 bpm floor on the activity analysis.
+    const out = stream(HOUR, () => 3);
+    const hr = stream(HOUR, (i) => (i < 600 ? 70 : 140));
+    expect(outputHrDecoupling(out, hr)).toBe(0);
+  });
+
+  it("leaves out a stop on a run", () => {
+    // Ten minutes stood still in the second half, heart rate falling: not
+    // running, so not counted. Counting it (as the activity analysis did)
+    // read as 10% decoupling on an evenly paced run.
+    const vel = stream(HOUR, (i) => (i >= 2400 && i < 3000 ? 0 : 3));
+    const hr = stream(HOUR, (i) => (i >= 2400 && i < 3000 ? 100 : 140));
+    expect(outputHrDecoupling(vel, hr, vel)).toBe(0);
+  });
+
+  it("keeps coasting on a ride but leaves out standing still", () => {
+    // Coasting (moving, zero watts) one second in four throughout: part of
+    // what the ride cost, kept in both halves, so no drift.
+    const watts = stream(HOUR, (i) => (i % 4 === 0 ? 0 : 200));
+    const hr = stream(HOUR, () => 140);
+    const moving = stream(HOUR, () => 8);
+    expect(outputHrDecoupling(watts, hr, moving)).toBe(0);
+    // Stopped at lights for five minutes in the second half: zero watts and
+    // zero speed, left out — the ride did not get harder.
+    const stopped = stream(HOUR, (i) => (i >= 2400 && i < 2700 ? 0 : 8));
+    const wattsStopping = watts.map((w, i) => (stopped[i] === 0 ? 0 : w));
+    expect(outputHrDecoupling(wattsStopping, hr, stopped)).toBe(0);
+    // Without a speed series every zero-watt second is coasting.
+    expect(outputHrDecoupling(wattsStopping, hr)).toBeGreaterThan(0);
+  });
+
+  it("weights by time, not by sample", () => {
+    // Half an hour sampled every second, then half an hour every 5 s with
+    // heart rate 7 beats higher. Split by sample index, the "second half"
+    // would be two-thirds first-half samples and read 1.6%; split by time it
+    // is the second half hour, and reads the full 4.8%. (quality.ts split by
+    // sample index before the merge.)
+    const time = [...stream(1800, (i) => i), ...stream(361, (i) => 1800 + i * 5)];
+    const vel = resampleToSeconds(time, time.map(() => 3));
+    const hr = resampleToSeconds(time, time.map((t) => (t < 1800 ? 140 : 147)));
+    expect(outputHrDecoupling(vel, hr, vel)).toBe(4.8);
+  });
+
+  it("is the figure a steady run shows", () => {
+    const time = stream(HOUR + 1, (i) => i);
+    const streams: StreamSet = {
+      time: { data: time },
+      velocity_smooth: { data: time.map(() => 3) },
+      heartrate: { data: time.map((i) => (i < HOUR / 2 ? 140 : 147)) },
+    };
+    const run = activity({ sport_type: "Run", type: "Run", distance: 10800, moving_time: HOUR });
+    expect(runMetrics(run, streams).decouplingPct).toBe(4.8);
   });
 });

@@ -1,5 +1,6 @@
 import {
   TRAINING_HISTORY_WEEKS,
+  THRESHOLD_EVIDENCE_DAYS,
   BLOCK_DAYS,
   bucketHistogram,
   calcTrainingLoad,
@@ -26,9 +27,9 @@ import {
 import { getActiveTrainingPlan } from "./training-plans";
 import type { BatchItem } from "drizzle-orm/batch";
 import { and, eq } from "drizzle-orm";
-import { customWorkouts, getDb, type Db } from "@trihards/db";
+import { customWorkouts, getDb } from "@trihards/db";
 import { getOverrides, overrideWrite, sessionPlanIds, validateOverrideInput } from "./plan-overrides";
-import { getWorkouts, validateWorkoutInput, type CustomWorkout, type WorkoutInput } from "./workouts";
+import { getWorkouts, validateWorkoutInput, workoutInsert, type CustomWorkout } from "./workouts";
 import { getQualityProfiles } from "./quality-scan";
 import { getNotes, ruledOutFrom } from "./brain-notes";
 import { resolveToday } from "./coach-dates";
@@ -45,13 +46,23 @@ export async function loadSuggestInput(
   identity: StravaIdentity,
   requested: string | null,
 ): Promise<SuggestInput & { today: string; date: string }> {
+  const synced = getActivitiesWithDailySync(identity, TRAINING_HISTORY_WEEKS);
   const [{ activities }, active, overrides, workouts, profiles, zones, athlete, notes] =
     await Promise.all([
-      getActivitiesWithDailySync(identity, TRAINING_HISTORY_WEEKS),
+      synced,
       getActiveTrainingPlan(identity.userId),
       getOverrides(identity.userId),
       getWorkouts(identity.userId),
-      getQualityProfiles(identity.userId),
+      // Only the window anything here reads: the threshold estimate's evidence
+      // window (the same bound buildTrainingContext uses), which also covers
+      // the zone mix's block and the rep library. Today comes from the
+      // activities, so this one read waits for them.
+      synced.then(({ activities }) =>
+        getQualityProfiles(
+          identity.userId,
+          shiftDays(resolveToday(undefined, activities), -THRESHOLD_EVIDENCE_DAYS),
+        ),
+      ),
       getAthleteZones(identity).catch(() => null),
       getAthleteDetail(identity).catch(() => null),
       getNotes(identity.userId),
@@ -210,7 +221,7 @@ export async function acceptSuggestion(
   // only some of the clashes it caused dealt with.
   const db = getDb();
   const writes: BatchItem<"sqlite">[] = [];
-  const addWrite = insertWorkout(db, userId, validateWorkoutInput(sessionInput(session, input.date)));
+  const addWrite = workoutInsert(db, userId, validateWorkoutInput(sessionInput(session, input.date)), "athlete");
   const changes: string[] = [`Added ${session.name} on ${weekdayOf(input.date)}.`];
 
   const pickedOn = `${session.name} on ${weekdayOf(input.date)}`;
@@ -287,7 +298,7 @@ export async function acceptSuggestion(
     }
 
     if (option.action === "ease" && option.replacement) {
-      writes.push(insertWorkout(db, userId, validateWorkoutInput(sessionInput(option.replacement, c.date))));
+      writes.push(workoutInsert(db, userId, validateWorkoutInput(sessionInput(option.replacement, c.date)), "athlete"));
       changes.push(`Added ${option.replacement.name} on ${weekdayOf(c.date)}.`);
     }
   }
@@ -296,22 +307,3 @@ export async function acceptSuggestion(
   const [workout] = added as CustomWorkout[];
   return { workout, changes };
 }
-
-// The same row addWorkout writes, as a statement for the batch above.
-function insertWorkout(db: Db, userId: string, input: WorkoutInput) {
-  return db
-    .insert(customWorkouts)
-    .values({
-      id: crypto.randomUUID(),
-      userId,
-      date: input.date,
-      discipline: input.discipline,
-      name: input.name,
-      distanceKm: input.distanceKm,
-      durationMin: input.durationMin,
-      notes: input.notes,
-      addedBy: "athlete",
-    })
-    .returning();
-}
-

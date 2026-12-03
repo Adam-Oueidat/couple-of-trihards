@@ -102,7 +102,12 @@ describe("saving a draft", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect(failed.reason).toBeInstanceOf(UserFacingError);
-    expect(await rows("trainingPlans", identity.userId)).toHaveLength(1);
+    const plans = await rows("trainingPlans", identity.userId);
+    expect(plans).toHaveLength(1);
+    // The guarded insert binds values through the columns, so the sessions
+    // are stored as JSON once and read back as the array (not a string).
+    expect(plans[0].sessions).toEqual(PLAN.sessions);
+    expect((results.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<{ sessionCount: number }>).value.sessionCount).toBe(2);
     const [saved] = await rows("planDrafts", identity.userId);
     expect(saved.status).toBe("saved");
   });
