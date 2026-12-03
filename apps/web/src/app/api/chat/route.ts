@@ -338,11 +338,10 @@ export async function POST(request: NextRequest) {
             // The coach weighs TSB against planned load, skip patterns and
             // proximity to key sessions before it will call add_workout. That is
             // the multi-factor judgment adaptive thinking exists for.
-            // Cast: the pinned SDK does not type `block_binding` yet.
             thinking: {
               type: "adaptive",
               block_binding: { prefix_mismatch_behavior: "drop_block" },
-            } as Anthropic.Beta.BetaThinkingConfigAdaptive,
+            },
             // Adaptive thinking already scales depth to the question, so medium
             // effort keeps an interactive chat responsive on the easy ones.
             output_config: { effort: "medium" },
