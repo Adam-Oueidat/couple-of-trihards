@@ -158,7 +158,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
         ]
       : []),
     ...(detail?.gear
-      ? [{ label: "Gear", value: detail.gear.name }]
+      ? [{ label: "Gear", value: detail.gear.name, text: true }]
       : []),
   ];
 
