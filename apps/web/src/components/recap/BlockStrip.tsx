@@ -91,13 +91,13 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
     <div>
       {/* Readout line. Always present, so hovering never shifts the layout —
           it swaps the block's summary for the hovered day's detail. */}
-      <div className="flex min-h-[20px] flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex min-h-5 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         {day ? (
           <>
-            <span className="font-data text-[11px] text-gray-400">
+            <span className="meta text-gray-400">
               {DAY_FMT.format(new Date(`${day.date}T12:00:00`))}
             </span>
-            <span className="font-data text-[11px] text-gray-500">
+            <span className="meta">
               {day.dominant ? (
                 <>
                   <span style={{ color: DISCIPLINE_COLOR[day.dominant] }}>
@@ -114,11 +114,11 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
           </>
         ) : (
           <>
-            <span className="font-data text-[11px] text-gray-500">
+            <span className="meta">
               Daily load, coloured by discipline
             </span>
             {hasFitness && recap.fitness && (
-              <span className="font-data text-[11px] text-gray-500">
+              <span className="meta">
                 Fitness{" "}
                 <span style={{ color: "var(--accent)" }}>
                   {recap.fitness.ctlStart.toFixed(0)} → {recap.fitness.ctlEnd.toFixed(0)}
@@ -157,12 +157,12 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
 
         {/* Day columns, grouped a week at a time. */}
         <div
-          className="absolute inset-0 flex items-end gap-[5px]"
+          className="absolute inset-0 flex items-end gap-1.5"
           role="img"
           aria-label={`Daily training load over ${recap.days} days: ${recap.daysTrained} days trained, longest gap ${recap.longestGap} days.`}
         >
           {recap.weekly.map((week, w) => (
-            <div key={week.start} className="flex h-full flex-1 items-end gap-[2px]">
+            <div key={week.start} className="flex h-full flex-1 items-end gap-0.5">
               {recap.daily.slice(w * 7, w * 7 + 7).map((d, i) => {
                 const index = w * 7 + i;
                 const active = hovered === index;
@@ -172,7 +172,7 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
                 return (
                   <div
                     key={d.date}
-                    className="flex-1 rounded-[2px] transition-opacity"
+                    className="flex-1 rounded-[2px] transition-opacity duration-150 ease-[var(--ease-out)]"
                     style={{
                       height,
                       background: d.dominant
@@ -189,9 +189,9 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
 
         {/* Hit layer: full-height targets over 6px-wide marks, so a day can
             actually be pointed at. Mirrors the grouping above exactly. */}
-        <div className="absolute inset-0 flex gap-[5px]">
+        <div className="absolute inset-0 flex gap-1.5">
           {recap.weekly.map((week, w) => (
-            <div key={week.start} className="flex h-full flex-1 gap-[2px]">
+            <div key={week.start} className="flex h-full flex-1 gap-0.5">
               {recap.daily.slice(w * 7, w * 7 + 7).map((d, i) => (
                 <div
                   key={d.date}
@@ -206,12 +206,12 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
 
       {/* Baseline plus one date per week, which is as dense as the strip's own
           week grouping — a label per day would be unreadable and redundant. */}
-      <div className="mt-1.5 h-px bg-gray-800" aria-hidden />
-      <div className="mt-1.5 flex gap-[5px]">
+      <div className="mt-2 h-px bg-gray-700" aria-hidden />
+      <div className="mt-2 flex gap-1.5">
         {recap.weekly.map((week) => (
           <span
             key={week.start}
-            className="flex-1 font-data text-[10px] text-gray-600"
+            className="meta flex-1"
           >
             {shortWeek(week.start)}
           </span>
@@ -220,25 +220,23 @@ export function BlockStrip({ recap }: { recap: BlockRecap }) {
 
       {/* Legend. Glyphs carry identity alongside colour, so the
           disciplines stay distinguishable without relying on hue. */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         {(["swim", "ride", "run", "strength"] as TrainingDiscipline[]).map((key) => {
           const totals = recap.totals.byDiscipline[key];
           return (
-            <span
-              key={key}
-              className="inline-flex items-center gap-1.5 font-data text-[11px]"
-              style={{ color: DISCIPLINE_COLOR[key] }}
-            >
-              <DisciplineGlyph discipline={key} size={12} />
+            <span key={key} className="inline-flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="inline-flex" style={{ color: DISCIPLINE_COLOR[key] }}>
+                <DisciplineGlyph discipline={key} size={16} />
+              </span>
               {DISCIPLINE_LABEL[key]}
-              <span className="text-gray-500">{formatDuration(totals.minutes)}</span>
+              <span className="meta">{formatDuration(totals.minutes)}</span>
             </span>
           );
         })}
         {hasFitness && (
-          <span className="inline-flex items-center gap-1.5 font-data text-[11px] text-gray-500">
+          <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
             <span
-              className="h-[2px] w-4 rounded-full"
+              className="h-0.5 w-4 rounded-sm"
               style={{ background: "var(--accent)" }}
               aria-hidden
             />

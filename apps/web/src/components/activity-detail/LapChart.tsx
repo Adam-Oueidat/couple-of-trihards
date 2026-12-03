@@ -52,7 +52,7 @@ export function LapChart({
           {paceTicks.map((t, k) => (
             <span
               key={k}
-              className="absolute right-1.5 -translate-y-1/2 text-gray-500 text-[10px] tabular-nums"
+              className="absolute right-2 -translate-y-1/2 text-gray-500 text-[11px] font-data tabular-nums"
               style={{ top: t.y }}
             >
               {t.label}
@@ -76,7 +76,6 @@ export function LapChart({
                 y2={t.y}
                 stroke="var(--chart-grid)"
                 strokeWidth={1}
-                strokeDasharray="4 4"
               />
             ))}
             {bars.map((b) => (
@@ -86,8 +85,13 @@ export function LapChart({
                 y={H - b.bh}
                 width={Math.max(0, b.w - GAP * 2)}
                 height={b.bh}
-                fill={b.p.walk ? "var(--text-faint)" : "var(--accent)"}
-                opacity={hover === null || hover === b.i ? 1 : 0.5}
+                fill={
+                  b.p.walk
+                    ? "var(--text-faint)"
+                    : hover === b.i
+                      ? "var(--accent)"
+                      : "var(--text-secondary)"
+                }
                 onMouseEnter={() => setHover(b.i)}
               />
             ))}
@@ -101,15 +105,15 @@ export function LapChart({
                 top: H - active.bh - 8,
               }}
             >
-              <p className="font-semibold text-white">Lap {active.p.lap}</p>
-              <p>{active.p.dist} · {active.p.time}</p>
-              <p>{active.p.pace}</p>
-              {active.p.hr ? <p>{active.p.hr.toFixed(0)} bpm</p> : null}
+              <p className="font-medium text-white">Lap {active.p.lap}</p>
+              <p className="font-data tabular-nums">{active.p.dist} · {active.p.time}</p>
+              <p className="font-data tabular-nums">{active.p.pace}</p>
+              {active.p.hr ? <p className="font-data tabular-nums">{active.p.hr.toFixed(0)} bpm</p> : null}
             </div>
           )}
         </div>
       </div>
-      <p className="mt-1.5 text-gray-500 text-xs" style={{ paddingLeft: AXIS_W }}>
+      <p className="mt-2 text-gray-500 text-xs" style={{ paddingLeft: AXIS_W }}>
         Bar width = duration · height = pace (taller = faster)
         {points.some((p) => p.walk) ? " · grey = walking rest" : ""}
       </p>

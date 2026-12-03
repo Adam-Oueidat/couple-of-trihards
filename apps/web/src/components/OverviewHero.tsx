@@ -125,26 +125,15 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
     : 0;
 
   return (
-    <section className="hero-rise relative overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900">
-      {/* Signature accent rule across the top edge */}
-      <span
-        className="absolute inset-x-0 top-0 h-px"
-        style={{
-          background:
-            "linear-gradient(90deg, transparent, var(--accent), transparent)",
-        }}
-        aria-hidden
-      />
+    <section className="hero-rise relative overflow-hidden rounded-[14px] border border-gray-700 bg-gray-900">
 
       <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* ---- Left: current form ---- */}
-        <div className="p-6 sm:p-7">
+        <div className="p-6">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-display uppercase tracking-[0.22em] text-[12px] text-gray-500">
-              Current form
-            </span>
+            <span className="label">Current form</span>
             {currentWeek && (
-              <span className="font-data text-[11px] text-gray-500">
+              <span className="meta">
                 Week of {weekLabel(currentWeek.weekStart)}
               </span>
             )}
@@ -152,21 +141,21 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
 
           <div className="mt-3 flex items-end gap-4">
             <h2
-              className="font-display font-semibold leading-[0.85] text-5xl sm:text-6xl tracking-tight"
+              className="font-display font-semibold leading-none text-4xl sm:text-5xl"
               style={{ color: latest ? toneColor : "var(--text-faint)" }}
             >
               {latest ? form.word : "No data"}
             </h2>
           </div>
           <p className="mt-2 text-sm text-gray-500">
-            {latest ? form.note : "Sync activities to read your form."}
+            {latest ? form.note : "Sync activities to read your form"}
           </p>
 
           {/* Form gauge: fatigued ↔ fresh */}
           <div className="mt-6">
             <div className="relative h-9">
               <div
-                className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full"
+                className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-sm"
                 style={{ background: "var(--inset)" }}
               />
               {/* neutral centre tick */}
@@ -176,29 +165,30 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
                 aria-hidden
               />
               {latest && (
+                // A full-width track shifted by (marker − 50)% of its own width,
+                // so the travel from the centre animates transform, not `left`.
                 <div
-                  className="gauge-marker absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `${markerLeft}%` }}
+                  className="gauge-marker pointer-events-none absolute inset-0"
+                  style={{ transform: `translateX(${markerLeft - 50}%)` }}
                 >
                   <div
-                    className="h-5 w-5 rounded-full border-2"
+                    className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
                     style={{
                       background: toneColor,
                       borderColor: "var(--card)",
-                      boxShadow: `0 0 0 3px ${toneColor}33`,
                     }}
                   />
                 </div>
               )}
             </div>
-            <div className="mt-1 flex justify-between font-data text-[10px] uppercase tracking-wider text-gray-600">
+            <div className="meta mt-1 flex justify-between">
               <span>Fatigued</span>
               <span>Fresh</span>
             </div>
           </div>
 
           {/* Form value + fitness trend */}
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-800 pt-4">
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-700 pt-4">
             <Readout label="Form · TSB">
               <span style={{ color: latest ? toneColor : "var(--text-faint)" }}>
                 {latest ? `${tsb > 0 ? "+" : ""}${tsb.toFixed(0)}` : "—"}
@@ -209,7 +199,7 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
                 {latest ? latest.ctl.toFixed(0) : "—"}
               </span>
               {latest && (
-                <span className="ml-2 text-xs font-normal text-gray-500">
+                <span className="meta ml-2">
                   {trendArrow} {trend}
                 </span>
               )}
@@ -223,41 +213,33 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
         </div>
 
         {/* ---- Right: this week's three disciplines ---- */}
-        <div className="flex flex-col border-t border-gray-800 p-6 sm:p-7 lg:border-l lg:border-t-0">
+        <div className="flex flex-col border-t border-gray-700 p-6 lg:border-l lg:border-t-0">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-display uppercase tracking-[0.22em] text-[12px] text-gray-500">
-              This week
-            </span>
-            <span className="font-data text-[11px] text-gray-500">
+            <span className="label">This week</span>
+            <span className="meta">
               {currentWeek ? formatDuration(totalTime) : "—"} total
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 divide-x divide-gray-800">
+          <div className="mt-4 grid grid-cols-3 divide-x divide-gray-700">
             {TRIAD.map((d, i) => (
               <div
                 key={d.label}
                 className={i === 0 ? "pr-4 max-sm:pr-2" : "px-4 max-sm:px-2 last:pr-0"}
               >
-                <div
-                  className="flex items-center gap-1.5 text-[12px] font-medium"
-                  style={{ color: d.color }}
-                >
-                  <DisciplineGlyph discipline={d.discipline} size={14} />
-                  <span className="font-display uppercase tracking-wider">
-                    {d.label}
+                <div className="flex items-center gap-1.5 text-[13px] font-medium text-gray-400">
+                  <span className="inline-flex" style={{ color: d.color }}>
+                    <DisciplineGlyph discipline={d.discipline} size={16} />
                   </span>
+                  {d.label}
                 </div>
                 <div className="mt-3 flex items-baseline gap-1">
-                  <span
-                    className="font-display font-semibold text-4xl leading-none tabular-nums"
-                    style={{ color: "var(--text-primary)" }}
-                  >
+                  <span className="font-data font-medium text-2xl sm:text-3xl leading-none tabular-nums text-white">
                     {currentWeek ? d.value(currentWeek) : "—"}
                   </span>
-                  <span className="font-data text-xs text-gray-500">{d.unit}</span>
+                  <span className="meta">{d.unit}</span>
                 </div>
-                <div className="mt-1.5 font-data text-[11px] text-gray-500">
+                <div className="meta mt-2">
                   {currentWeek ? formatDuration(d.time(currentWeek)) : ""}
                 </div>
               </div>
@@ -267,12 +249,10 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
           {/* Discipline balance — how this week's hours split across the
               three sports and strength. A triathlete reads this to spot a
               neglected leg. */}
-          <div className="mt-auto pt-7">
-            <span className="font-data text-[10px] uppercase tracking-wider text-gray-600">
-              Time split
-            </span>
+          <div className="mt-auto pt-8">
+            <span className="label">Time split</span>
             <div
-              className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full"
+              className="mt-2 flex h-2 w-full overflow-hidden rounded-sm"
               style={{ background: "var(--inset)" }}
             >
               {totalTime > 0 &&
@@ -286,10 +266,15 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
                   );
                 })}
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-data text-[11px] text-gray-500">
+            <div className="meta mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {SPLIT.map((d) => (
-                <span key={d.label}>
-                  <span style={{ color: d.color }}>{d.label}</span>{" "}
+                <span key={d.label} className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full"
+                    style={{ background: d.color }}
+                  />
+                  <span className="text-gray-400">{d.label}</span>
                   {totalTime > 0
                     ? `${Math.round((d.time(currentWeek!) / totalTime) * 100)}%`
                     : "—"}
@@ -312,10 +297,8 @@ function Readout({
 }) {
   return (
     <div>
-      <div className="font-data text-[10px] uppercase tracking-wider text-gray-600">
-        {label}
-      </div>
-      <div className="mt-0.5 font-display text-2xl font-semibold leading-none tabular-nums">
+      <div className="meta">{label}</div>
+      <div className="mt-1 font-data text-2xl font-medium leading-none tabular-nums">
         {children}
       </div>
     </div>

@@ -24,29 +24,29 @@ interface Props {
 export function ProfileTab({ athlete, runThreshold, isAdmin }: Props) {
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-gray-800 bg-gray-900 p-5">
+      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-gray-700 bg-gray-900 p-5">
         {athlete.profile ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={athlete.profile}
             alt=""
-            className="h-14 w-14 rounded-full border-2 border-orange-500"
+            className="h-14 w-14 rounded-full border border-gray-700"
           />
         ) : (
           <span
-            className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-orange-500 font-display text-2xl font-bold uppercase text-white"
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-gray-700 bg-gray-800 text-xl font-medium text-white"
             aria-hidden
           >
             {athlete.firstname[0]}
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white">
+          <p className="text-xl font-medium leading-tight text-white">
             {athlete.firstname} {athlete.lastname}
           </p>
           <p className="mt-1 text-sm text-gray-500">Connected with Strava</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {/* The sidebar carries the toggle on larger screens. */}
           <div className="md:hidden">
             <ThemeToggle />
@@ -54,7 +54,7 @@ export function ProfileTab({ athlete, runThreshold, isAdmin }: Props) {
           {isAdmin && (
             <Link
               href="/admin/licenses"
-              className="cursor-pointer rounded-[10px] border border-orange-500/40 bg-orange-500/10 px-3 py-1.5 text-sm font-medium text-orange-300 transition-colors hover:border-orange-500 hover:bg-orange-500/20"
+              className="btn btn-secondary"
             >
               Admin
             </Link>
@@ -74,7 +74,7 @@ export function ProfileTab({ athlete, runThreshold, isAdmin }: Props) {
         </div>
       </div>
 
-      <p className="text-center text-xs text-gray-600">
+      <p className="text-center text-xs text-gray-500">
         <Link href="/privacy" className="underline-offset-2 hover:text-gray-300 hover:underline">
           Privacy, and what TriLog stores about you
         </Link>

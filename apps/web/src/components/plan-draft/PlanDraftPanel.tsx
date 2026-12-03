@@ -96,17 +96,17 @@ export function PlanDraftPanel({
 
   if (draft.status === "pending") {
     return (
-      <section className="rounded-[14px] border border-orange-500/25 bg-gray-900 p-6" aria-live="polite">
-        <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">Draft · being written</p>
-        <p className="mt-2 font-display text-2xl font-bold uppercase leading-tight tracking-wide text-white">
+      <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-6" aria-live="polite">
+        <p className="label">Draft · being written</p>
+        <p className="mt-1 text-lg font-medium leading-snug text-white">
           &ldquo;{draft.request.prompt}&rdquo;
         </p>
         <p className="mt-2 text-sm text-gray-400">
           Your coach is building this from your training. A long plan takes a few minutes; you can leave this page and
           come back.
         </p>
-        <div className="mt-4 h-1.5 overflow-hidden rounded-[3px] bg-gray-800">
-          <div className="h-full w-1/3 animate-pulse rounded-[3px] bg-orange-500/70" />
+        <div className="mt-4 h-1 overflow-hidden rounded-[2px] bg-gray-800">
+          <div className="h-full w-1/3 animate-pulse rounded-[2px] bg-orange-500 motion-reduce:animate-none" />
         </div>
       </section>
     );
@@ -115,10 +115,10 @@ export function PlanDraftPanel({
   if (draft.status === "failed" || !draft.result) {
     return (
       <section className="rounded-[14px] border border-[var(--err)]/40 bg-gray-900 p-6" role="alert">
-        <p className="font-data text-[11px] uppercase tracking-[0.14em] text-[var(--err)]">Draft · not built</p>
+        <p className="text-[13px] font-medium text-[var(--err)]">Draft · not built</p>
         <p className="mt-2 text-sm text-gray-300">{draft.error ?? "The coach couldn't build this plan."}</p>
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:opacity-50">
+          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="btn btn-primary">
             Try again
           </button>
         </div>
@@ -168,16 +168,16 @@ function DraftPreview({
     <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">
+          <p className="label">
             Draft{version > 0 ? ` · version ${version + 1}` : ""} · not saved
           </p>
-          <h2 className="mt-1.5 font-display text-4xl font-bold uppercase leading-none tracking-wide text-white">{raw.name}</h2>
+          <h2 className="mt-1 text-2xl font-medium leading-tight text-white">{raw.name}</h2>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:border-gray-600 disabled:opacity-50">
+          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="btn btn-secondary">
             {busy === "discard" ? "…" : "Start over"}
           </button>
-          <button type="button" onClick={() => act("save")} disabled={busy !== null || draft.status !== "ready"} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
+          <button type="button" onClick={() => act("save")} disabled={busy !== null || draft.status !== "ready"} className="btn btn-primary">
             {busy === "save" ? "Saving…" : "Save as my plan"}
           </button>
         </div>
@@ -186,24 +186,24 @@ function DraftPreview({
 
       <RevisePanel draft={draft} revision={revision} busy={busy} act={act} revising={revising} />
 
-      <div className="grid overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid overflow-hidden rounded-[14px] border border-gray-700 bg-gray-900 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="min-w-0 p-5 sm:p-6">
-          <p className="font-data text-[11px] uppercase tracking-[0.14em] text-gray-500">
+          <p className="meta">
             {stats.weeks.length} weeks · {fmt(raw.startDate, LONG_FMT)} → {fmt(raw.raceDate, LONG_FMT)}
             {hasRace ? ` · ${raw.raceName}` : " · no race"}
           </p>
-          <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
             <Stat label="Fitness (CTL)" value={`${stats.ctlStart} → ${stats.ctlPeak}`} />
             <Stat label="Weekly hours" value={`${stats.hoursMin} → ${stats.hoursMax}`} />
             <Stat label={hasRace ? "Form on race day" : "Form at the end"} value={`${stats.formEnd > 0 ? "+" : ""}${stats.formEnd}`} />
             <Stat label="Recovery weeks" value={`${stats.recoveryWeeks}`} />
           </dl>
-          <div className="mt-5 flex gap-[3px]" aria-label="Phases">
+          <div className="mt-5 flex gap-1" aria-label="Phases">
             {phases.map((p, i) => (
               <div
                 key={`${p.name}-${i}`}
-                className="min-w-0 truncate rounded-[6px] px-2 py-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-accent-fg"
-                style={{ flex: p.weeks, background: `color-mix(in srgb, var(--accent) ${40 + Math.round((i / Math.max(phases.length - 1, 1)) * 60)}%, var(--card))` }}
+                className="min-w-0 truncate rounded-[6px] px-2 py-1 text-xs font-medium text-gray-200"
+                style={{ flex: p.weeks, background: `color-mix(in srgb, var(--text-faint) ${Math.round((i / Math.max(phases.length - 1, 1)) * 45)}%, var(--inset))` }}
                 title={`${p.name}: ${p.weeks} week${p.weeks === 1 ? "" : "s"} from ${fmt(p.startDate)}`}
               >
                 {p.name}
@@ -220,12 +220,12 @@ function DraftPreview({
           />
           <FitnessChart points={stats.ctl} />
         </div>
-        <div className="flex flex-col gap-3 border-t border-gray-800 bg-gray-950/60 p-5 sm:p-6 lg:border-l lg:border-t-0">
-          <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">Why this plan</p>
-          <p className="text-[15px] leading-relaxed text-gray-200">{why}</p>
+        <div className="flex flex-col gap-3 border-t border-gray-700 bg-gray-950/60 p-5 sm:p-6 lg:border-l lg:border-t-0">
+          <p className="label">Why this plan</p>
+          <p className="text-sm leading-relaxed text-gray-200">{why}</p>
           {assumptions.length > 0 && (
             <>
-              <p className="mt-2 font-data text-[11px] uppercase tracking-[0.14em] text-gray-500">Assumptions to check</p>
+              <p className="label mt-2">Assumptions to check</p>
               <ul className="list-disc space-y-1.5 pl-5 text-[13px] text-gray-300">
                 {assumptions.map((a) => (
                   <li key={a}>{a}</li>
@@ -234,7 +234,7 @@ function DraftPreview({
             </>
           )}
           {result.dropped > 0 && (
-            <p className="text-[12px] text-gray-500">
+            <p className="text-xs text-gray-500">
               {result.dropped} session{result.dropped === 1 ? "" : "s"} fell on days you can&apos;t train or outside the plan&apos;s dates and were left out.
             </p>
           )}
@@ -259,7 +259,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dd className="font-data text-xl text-white">{value}</dd>
-      <dt className="font-data text-[10px] uppercase tracking-[0.12em] text-gray-500">{label}</dt>
+      <dt className="label">{label}</dt>
     </div>
   );
 }
@@ -294,8 +294,8 @@ function WeeklyHoursChart({
   return (
     <figure className="relative mt-5">
       <figcaption className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">Weekly hours</span>
-        <span className="flex flex-wrap gap-3 font-data text-[11px] text-gray-400">
+        <span className="label">Weekly hours</span>
+        <span className="flex flex-wrap gap-3 font-data text-xs text-gray-400">
           {SPORTS.map((s) => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-[2px]" style={{ background: SPORT_COLOR[s] }} aria-hidden />
@@ -308,7 +308,7 @@ function WeeklyHoursChart({
         {[0, top / 2, top].map((h) => (
           <g key={h}>
             <line x1={0} x2={CHART_W} y1={y(h)} y2={y(h)} stroke="var(--chart-grid)" strokeWidth={1} strokeDasharray={h === 0 ? undefined : "3 4"} />
-            {h > 0 && <text x={2} y={y(h) - 3} fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">{h}h</text>}
+            {h > 0 && <text x={2} y={y(h) - 3} fontSize={11} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">{h}h</text>}
           </g>
         ))}
         {weeks.map((w, i) => {
@@ -358,7 +358,7 @@ function WeeklyHoursChart({
       </svg>
       {shown !== null && weeks[shown] && (
         <div
-          className="pointer-events-none absolute top-6 z-10 w-44 -translate-x-1/2 rounded-[10px] border border-gray-700 bg-gray-900 p-2.5 font-data text-[11px] shadow-xl"
+          className="pointer-events-none absolute top-6 z-10 w-44 -translate-x-1/2 rounded-lg border border-gray-700 bg-gray-900 p-3 font-data text-xs shadow-lg"
           style={{ left: `${Math.min(88, Math.max(12, ((shown + 0.5) / weeks.length) * 100))}%` }}
         >
           <p className="text-gray-400">
@@ -401,7 +401,7 @@ function FitnessChart({ points }: { points: { date: string; ctl: number }[] }) {
 
   return (
     <figure className="relative mt-4">
-      <figcaption className="mb-1 font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">Projected fitness (CTL)</figcaption>
+      <figcaption className="label mb-1">Projected fitness (CTL)</figcaption>
       <svg
         viewBox={`0 0 ${CHART_W} ${FIT_H}`}
         className="w-full"
@@ -424,7 +424,7 @@ function FitnessChart({ points }: { points: { date: string; ctl: number }[] }) {
       </svg>
       {h && hover !== null && (
         <div
-          className="pointer-events-none absolute -top-1 rounded-[8px] border border-gray-700 bg-gray-900 px-2 py-1 font-data text-[11px] text-gray-200 shadow-xl"
+          className="pointer-events-none absolute -top-1 rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 font-data text-xs text-gray-200 shadow-lg"
           style={{ left: `${Math.min(85, Math.max(0, (hover / (points.length - 1)) * 100 - 6))}%` }}
         >
           {fmt(h.date)} · CTL {Math.round(h.ctl)}
@@ -475,64 +475,64 @@ function WeekBrowser({
   const days = Array.from({ length: 7 }, (_, d) => addDays(week.weekStart, d));
 
   return (
-    <section className="rounded-[14px] border border-gray-800 bg-gray-900 p-5 sm:p-6">
+    <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-data text-[11px] uppercase tracking-[0.14em] text-gray-500">
+          <p className="meta">
             Week {index + 1} of {weeks.length} · {week.phase}
             {week.recovery ? " · recovery" : ""}
             {changed.has(index) && (
-              <span className="ml-2 rounded-full border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 normal-case tracking-normal text-orange-500">changed</span>
+              <span className="tag ml-2 border-orange-500/40 text-orange-400">Changed</span>
             )}
           </p>
-          <p className="mt-1 font-display text-xl font-bold uppercase tracking-wide text-white">
+          <p className="mt-1 text-lg font-medium text-white">
             {fmt(week.weekStart)}–{fmt(addDays(week.weekStart, 6))} · {formatDuration(week.totalMin)}
           </p>
           {focus[index] && <p className="mt-1 text-sm text-gray-400">{focus[index]}</p>}
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           {edit && (
             <button
               type="button"
               aria-pressed={isEditing}
               onClick={() => setEditing((v) => !v)}
-              className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-sm font-semibold ${isEditing ? "border-orange-500 bg-orange-500/10 text-orange-500" : "border-gray-700 text-gray-300 hover:border-gray-600"}`}
+              className={`btn btn-sm ${isEditing ? "btn-primary" : "btn-secondary"}`}
             >
               {isEditing ? "Done" : "Edit sessions"}
             </button>
           )}
-          <button type="button" aria-label="Previous week" disabled={index === 0} onClick={() => onIndex(index - 1)} className="cursor-pointer rounded-[8px] border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:border-gray-600 disabled:cursor-default disabled:opacity-30">←</button>
-          <button type="button" aria-label="Next week" disabled={index === weeks.length - 1} onClick={() => onIndex(index + 1)} className="cursor-pointer rounded-[8px] border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:border-gray-600 disabled:cursor-default disabled:opacity-30">→</button>
+          <button type="button" aria-label="Previous week" disabled={index === 0} onClick={() => onIndex(index - 1)} className="btn btn-sm btn-secondary">←</button>
+          <button type="button" aria-label="Next week" disabled={index === weeks.length - 1} onClick={() => onIndex(index + 1)} className="btn btn-sm btn-secondary">→</button>
         </div>
       </div>
-      <div className="mt-4 overflow-hidden rounded-[10px] border border-gray-800">
+      <div className="mt-4 overflow-hidden rounded-lg border border-gray-700">
         {days.map((day) => {
           const sessions = byDay.get(day) ?? [];
           const minutes = sessions.reduce((s, x) => s + (x.durationMin ?? 0), 0);
           return (
-            <div key={day} className="grid grid-cols-[56px_minmax(0,1fr)_64px] items-center gap-3 border-t border-gray-800 px-3 py-2.5 first:border-t-0">
-              <span className="font-data text-[12px] uppercase tracking-[0.08em] text-gray-500">{DAY_FMT.format(new Date(`${day}T12:00:00`))}</span>
+            <div key={day} className="grid grid-cols-[56px_minmax(0,1fr)_64px] items-center gap-3 border-t border-gray-700 px-3 py-2 first:border-t-0">
+              <span className="meta">{DAY_FMT.format(new Date(`${day}T12:00:00`))}</span>
               <div className={isEditing ? "flex flex-col gap-1.5" : "flex flex-wrap gap-1.5"}>
                 {sessions.length === 0 ? (
-                  <span className="text-[13px] text-gray-600">Rest</span>
+                  <span className="text-[13px] text-gray-500">Rest</span>
                 ) : isEditing ? (
                   sessions.map((s) => <SessionEditor key={s.id} session={s} plan={plan} edit={edit} />)
                 ) : (
                   sessions.map((s) => (
-                    <span key={s.id} title={s.notes} className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] ${DISCIPLINE_PILL[s.discipline]}`}>
-                      <DisciplineGlyph discipline={s.discipline} size={11} />
-                      <span className="font-semibold">{sessionLabel(s)}</span>
+                    <span key={s.id} title={s.notes} className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-1 text-xs ${DISCIPLINE_PILL[s.discipline]}`}>
+                      <DisciplineGlyph discipline={s.discipline} size={12} />
+                      <span className="font-medium">{sessionLabel(s)}</span>
                     </span>
                   ))
                 )}
               </div>
-              <span className="text-right font-data text-[12px] text-gray-500">{minutes ? formatDuration(minutes) : "—"}</span>
+              <span className="meta text-right">{minutes ? formatDuration(minutes) : "—"}</span>
             </div>
           );
         })}
       </div>
       {isEditing && edit.error && <p className="mt-3 text-sm text-[var(--err)]" role="alert">{edit.error}</p>}
-      <p className="mt-3 text-[12px] text-gray-500">
+      <p className="mt-3 text-xs text-gray-500">
         {isEditing
           ? "Each change is made straight away, and the numbers above are worked out again. It doesn't use one of your revisions."
           : "Once saved, every session is on your calendar, where you can move, edit or skip it."}
@@ -554,9 +554,9 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span title={s.notes} className={`inline-flex min-w-0 items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] ${DISCIPLINE_PILL[s.discipline]}`}>
-        <DisciplineGlyph discipline={s.discipline} size={11} />
-        <span className="truncate font-semibold">{sessionLabel(s)}</span>
+      <span title={s.notes} className={`inline-flex min-w-0 items-center gap-1.5 rounded-[6px] border px-2 py-1 text-xs ${DISCIPLINE_PILL[s.discipline]}`}>
+        <DisciplineGlyph discipline={s.discipline} size={12} />
+        <span className="truncate font-medium">{sessionLabel(s)}</span>
       </span>
       <input
         type="date"
@@ -570,7 +570,7 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
           if (!date || date === s.date) return;
           void edit.act("edit", { sessionId: s.id, edit: "move", date });
         }}
-        className="rounded-[8px] border border-gray-700 bg-gray-950 px-2 py-1 font-data text-[12px] text-gray-200 disabled:opacity-50"
+        className="rounded-lg border border-gray-700 bg-gray-950 px-2 py-1 font-data text-xs text-gray-200 disabled:opacity-50"
       />
       <span className="inline-flex items-center gap-1">
         <input
@@ -591,9 +591,9 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
               retime();
             }
           }}
-          className="w-16 rounded-[8px] border border-gray-700 bg-gray-950 px-2 py-1 text-right font-data text-[12px] text-gray-200 disabled:opacity-50"
+          className="w-16 rounded-lg border border-gray-700 bg-gray-950 px-2 py-1 text-right font-data text-xs text-gray-200 disabled:opacity-50"
         />
-        <span className="font-data text-[11px] text-gray-500">min</span>
+        <span className="meta">min</span>
       </span>
       <button
         type="button"
@@ -601,7 +601,7 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
         onClick={() => void edit.act("edit", { sessionId: s.id, edit: "delete" })}
         aria-label={`Delete ${s.name}`}
         title="Delete session"
-        className="cursor-pointer px-1 text-sm text-gray-600 hover:text-red-400 disabled:opacity-50"
+        className="cursor-pointer px-1 text-sm text-gray-500 transition-colors hover:text-[var(--err)] disabled:opacity-50"
       >
         ×
       </button>
@@ -612,9 +612,9 @@ function SessionEditor({ session: s, plan, edit }: { session: PlannedSession; pl
 const EXAMPLES = ["More running volume", "Long rides on Sunday instead of Saturday", "Add a third swim each week"];
 
 const STANCE: Record<RevisionStance, { label: string; className: string }> = {
-  agree: { label: "Agrees", className: "border-[var(--ok)]/40 bg-[var(--ok)]/10 text-[var(--ok)]" },
-  adjusted: { label: "Adjusted it", className: "border-[var(--warn)]/40 bg-[var(--warn)]/10 text-[var(--warn)]" },
-  advise_against: { label: "Advises against", className: "border-[var(--err)]/40 bg-[var(--err)]/10 text-[var(--err)]" },
+  agree: { label: "Agrees", className: "border-[var(--ok)]/40 text-[var(--ok)]" },
+  adjusted: { label: "Adjusted it", className: "border-[var(--warn)]/40 text-[var(--warn)]" },
+  advise_against: { label: "Advises against", className: "border-[var(--err)]/40 text-[var(--err)]" },
 };
 
 function weekRanges(weeks: number[]): string {
@@ -656,36 +656,36 @@ function RevisePanel({
   const canAsk = draft.status === "ready" && draft.revisionsLeft > 0;
 
   return (
-    <section className="rounded-[14px] border border-gray-800 bg-gray-900 p-5 sm:p-6" aria-live="polite">
+    <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-5 sm:p-6" aria-live="polite">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">Revise with coach</h3>
+        <h3 className="text-base font-medium text-white">Revise with coach</h3>
         {draft.status === "ready" && draft.revision > 0 && (
-          <span className="font-data text-[11px] text-gray-500">{draft.revisionsLeft} revision{draft.revisionsLeft === 1 ? "" : "s"} left</span>
+          <span className="meta">{draft.revisionsLeft} revision{draft.revisionsLeft === 1 ? "" : "s"} left</span>
         )}
       </div>
 
       {feedback && (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-orange-500 px-3.5 py-2.5 text-sm font-medium text-accent-fg">
+          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-gray-800 px-4 py-2 text-sm text-gray-100">
             {feedback}
             {(revision?.insisted ?? draft.insist) && (
-              <span className="block text-[12px] font-normal opacity-80">Do it as I asked</span>
+              <span className="block text-xs opacity-80">Do it as I asked</span>
             )}
           </p>
-          {revising && <p className="animate-pulse self-start text-sm text-gray-500">Your coach is weighing this against your training…</p>}
+          {revising && <p className="self-start text-sm text-gray-500">Your coach is weighing this against your training…</p>}
           {failed && <p className="self-start text-sm text-[var(--err)]">{draft.error}</p>}
           {revision && (
-            <div className="max-w-[88%] self-start rounded-[14px] rounded-bl-[4px] bg-gray-800 px-3.5 py-2.5 text-sm leading-relaxed text-gray-100">
-              <span className={`mb-1.5 inline-block rounded-full border px-2 py-0.5 font-data text-[11px] ${STANCE[revision.stance].className}`}>
+            <div className="max-w-[88%] self-start rounded-[14px] rounded-bl-[4px] bg-gray-800 px-4 py-2 text-sm leading-relaxed text-gray-100">
+              <span className={`tag mb-2 ${STANCE[revision.stance].className}`}>
                 {STANCE[revision.stance].label}
               </span>
               <p>{revision.message}</p>
             </div>
           )}
           {revision && (
-            <p className="font-data text-[12px] text-gray-400">
+            <p className="font-data text-xs text-gray-400">
               {revision.changedWeeks.length === 0
-                ? "Nothing in the plan changed."
+                ? "Nothing in the plan changed"
                 : [
                     `Changed ${weekRanges(revision.changedWeeks)}`,
                     ...sportDeltas.map(
@@ -697,7 +697,7 @@ function RevisePanel({
           {(revision || failed) && (
             <div className="flex flex-wrap justify-end gap-2">
               {draft.parentId && (
-                <button type="button" disabled={busy !== null} onClick={() => act("back")} className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:border-gray-600 disabled:opacity-50">
+                <button type="button" disabled={busy !== null} onClick={() => act("back")} className="btn btn-secondary">
                   {busy === "back" ? "…" : "Back to previous version"}
                 </button>
               )}
@@ -706,7 +706,7 @@ function RevisePanel({
                   type="button"
                   disabled={busy !== null}
                   onClick={() => act("insist")}
-                  className="cursor-pointer rounded-[10px] border border-orange-500/50 px-4 py-2 text-sm font-semibold text-orange-500 hover:border-orange-500 disabled:opacity-50"
+                  className="btn btn-secondary"
                 >
                   {busy === "insist" ? "…" : "Do it as I asked"}
                 </button>
@@ -719,7 +719,7 @@ function RevisePanel({
       {canAsk && (
         <>
           <form
-            className="mt-4 flex items-center gap-2 rounded-[14px] border border-gray-800 bg-gray-950/60 py-1.5 pl-4 pr-1.5"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-gray-700 bg-gray-950/60 py-1 pl-4 pr-1"
             onSubmit={(e) => {
               e.preventDefault();
               const t = text.trim();
@@ -735,14 +735,14 @@ function RevisePanel({
               placeholder="What would you change? Your coach will say what it thinks, then rework only the weeks that change."
               className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
             />
-            <button type="submit" disabled={busy !== null || !text.trim()} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
+            <button type="submit" disabled={busy !== null || !text.trim()} className="btn btn-primary">
               {busy === "revise" ? "…" : "Ask"}
             </button>
           </form>
           {!feedback && (
             <div className="mt-3 flex flex-wrap gap-2">
               {EXAMPLES.map((e) => (
-                <button key={e} type="button" onClick={() => setText(e)} className="cursor-pointer rounded-full border border-gray-800 px-3 py-1 text-[12px] text-gray-400 hover:border-gray-700 hover:text-white">
+                <button key={e} type="button" onClick={() => setText(e)} className="cursor-pointer rounded-lg border border-gray-700 px-3 py-1 text-xs text-gray-400 transition-colors hover:border-gray-600 hover:text-white">
                   {e}
                 </button>
               ))}

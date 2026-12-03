@@ -18,15 +18,15 @@ function subscribe(callback: () => void): () => void {
 
 const getSnapshot = () => document.documentElement.classList.contains("dark");
 
-function SunGlyph({ size = 12 }: { size?: number }) {
+function SunGlyph() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={16}
+      height={16}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.5"
       strokeLinecap="round"
       aria-hidden="true"
     >
@@ -36,15 +36,15 @@ function SunGlyph({ size = 12 }: { size?: number }) {
   );
 }
 
-function MoonGlyph({ size = 12 }: { size?: number }) {
+function MoonGlyph() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={16}
+      height={16}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -54,6 +54,12 @@ function MoonGlyph({ size = 12 }: { size?: number }) {
   );
 }
 
+/**
+ * Light | dark as a two-cell segmented control: the sun always sits on the
+ * left, the moon on the right, and the active one gets the raised surface.
+ * (The old sliding thumb carried a copy of the active glyph over the track's
+ * own, so dark mode read as a moon on both sides.)
+ */
 export function ThemeToggle() {
   const isDark = useSyncExternalStore(subscribe, getSnapshot, () => false);
 
@@ -69,37 +75,43 @@ export function ThemeToggle() {
     return () => media.removeEventListener("change", handler);
   }, []);
 
-  function toggle() {
-    const next = !isDark;
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
+  function choose(dark: boolean) {
+    if (dark === isDark) return;
+    document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem("theme", dark ? "dark" : "light");
   }
 
+  const cell = (active: boolean) =>
+    `flex h-7 w-8 cursor-pointer items-center justify-center rounded-md transition-colors ${
+      active ? "bg-gray-800 text-white" : "text-gray-500 hover:text-white"
+    }`;
+
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      className="relative inline-flex items-center w-14 h-7 rounded-full bg-gray-800 border border-gray-700 cursor-pointer transition-colors"
+    <div
+      role="group"
+      aria-label="Theme"
+      className="inline-flex shrink-0 items-center rounded-lg border border-gray-700 bg-gray-950 p-0.5"
     >
-      {/* Sun on left of track */}
-      <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-        <SunGlyph />
-      </span>
-      {/* Moon on right of track */}
-      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-        <MoonGlyph />
-      </span>
-      {/* Sliding thumb with active glyph */}
-      <span
-        className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-orange-500 shadow flex items-center justify-center transition-transform duration-200 ease-out ${
-          isDark ? "translate-x-7" : ""
-        }`}
-        style={{ color: "var(--accent-fg)" }}
+      <button
+        type="button"
+        onClick={() => choose(false)}
+        aria-pressed={!isDark}
+        aria-label="Light theme"
+        title="Light theme"
+        className={cell(!isDark)}
       >
-        {isDark ? <MoonGlyph /> : <SunGlyph />}
-      </span>
-    </button>
+        <SunGlyph />
+      </button>
+      <button
+        type="button"
+        onClick={() => choose(true)}
+        aria-pressed={isDark}
+        aria-label="Dark theme"
+        title="Dark theme"
+        className={cell(isDark)}
+      >
+        <MoonGlyph />
+      </button>
+    </div>
   );
 }

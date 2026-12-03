@@ -25,8 +25,8 @@ export default function GlobalError({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#14100b",
-          color: "#f4ead6",
+          backgroundColor: "#131315",
+          color: "#ededee",
           fontFamily:
             "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
         }}
@@ -35,20 +35,19 @@ export default function GlobalError({
           <h1
             style={{
               fontSize: "1.25rem",
-              fontWeight: 700,
-              letterSpacing: "0.05em",
+              fontWeight: 600,
               textTransform: "uppercase",
               margin: 0,
             }}
           >
-            Tri<span style={{ color: "#ff66cc" }}>Log</span>
+            Tri<span style={{ color: "#ffa66b" }}>Log</span>
           </h1>
 
-          <h2 style={{ fontSize: "1.5rem", marginTop: "1.5rem" }}>
+          <h2 style={{ fontSize: "1.5rem", fontWeight: 500, marginTop: "1.5rem", marginBottom: 0 }}>
             TriLog couldn&apos;t start
           </h2>
 
-          <p style={{ color: "#9a8c6e", lineHeight: 1.6 }}>
+          <p style={{ color: "#8e8e95", lineHeight: 1.6, marginTop: "0.75rem" }}>
             Something failed before the page could render. Your training data is
             safe — this is a problem loading the app itself.
           </p>
@@ -59,12 +58,13 @@ export default function GlobalError({
               cursor: "pointer",
               marginTop: "1.5rem",
               border: 0,
-              borderRadius: "9999px",
-              backgroundColor: "#ff66cc",
-              color: "#14100b",
-              fontSize: "1rem",
+              borderRadius: "8px",
+              backgroundColor: "#ffa66b",
+              color: "#131315",
+              fontSize: "0.875rem",
               fontWeight: 500,
-              padding: "0.5rem 1.25rem",
+              height: "36px",
+              padding: "0 16px",
             }}
           >
             Try again
@@ -74,7 +74,7 @@ export default function GlobalError({
             <p
               style={{
                 fontSize: "0.75rem",
-                color: "#7c6e54",
+                color: "#74747b",
                 marginTop: "1.5rem",
                 fontFamily: "ui-monospace, monospace",
               }}

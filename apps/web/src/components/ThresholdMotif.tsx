@@ -77,14 +77,14 @@ export function ThresholdMotif({ caption }: { caption: string }) {
         </svg>
         {/* HTML, not SVG text, so the label keeps its size as the drawing scales. */}
         <span
-          className="pointer-events-none absolute left-0 font-data text-[10px] uppercase tracking-wider text-orange-500"
+          className="pointer-events-none absolute left-0 font-data text-xs text-orange-500"
           style={{ top: `calc(${((thresholdY / H) * 100).toFixed(1)}% - 16px)` }}
           aria-hidden
         >
           Threshold
         </span>
       </div>
-      <figcaption className="mt-2 font-data text-[11px] text-gray-500">{caption}</figcaption>
+      <figcaption className="meta mt-2">{caption}</figcaption>
     </figure>
   );
 }

@@ -141,8 +141,14 @@ export function buildLapPoints(
 // of the session is legible at a glance. Rendered as raw SVG because Recharts'
 // categorical bars are always equal width.
 
-// Shared recharts styling for the detail charts.
-export const axisStyle = { fill: "var(--text-muted)", fontSize: 11 };
+// Shared recharts styling for every chart: muted mono tick labels at 11px (the
+// one size allowed under 12, for SVG ticks only). The family goes through
+// `style` because an SVG font-family attribute cannot resolve a CSS variable.
+export const axisStyle = {
+  fill: "var(--text-muted)",
+  fontSize: 11,
+  style: { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", fontVariantNumeric: "tabular-nums" },
+};
 export const tooltipStyle = {
   backgroundColor: "var(--card)",
   border: "1px solid var(--border-soft)",

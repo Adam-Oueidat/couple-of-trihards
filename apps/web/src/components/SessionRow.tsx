@@ -16,17 +16,16 @@ export const STATUS_STYLES: Record<
   SessionWithStatus["status"],
   { label: string; cls: string }
 > = {
-  completed: { label: "Done", cls: "bg-green-500/15 text-green-400 border-green-500/30" },
-  partial: { label: "Partial", cls: "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" },
-  missed: { label: "Missed", cls: "bg-red-500/15 text-red-400 border-red-500/30" },
-  // Dashed and grey, not red: the athlete chose this one, so it must not read
-  // like a failure sitting next to "Missed".
-  skipped: {
-    label: "Skipped",
-    cls: "bg-gray-500/10 text-gray-400 border-dashed border-gray-500/50",
-  },
-  today: { label: "Today", cls: "bg-orange-500/15 text-orange-400 border-orange-500/30" },
-  upcoming: { label: "Upcoming", cls: "bg-gray-500/15 text-gray-400 border-gray-500/30" },
+  // `cls` colours the status dot inside a quiet .tag; the word carries the
+  // meaning, the dot only reinforces it.
+  completed: { label: "Done", cls: "bg-[var(--ok)]" },
+  partial: { label: "Partial", cls: "bg-[var(--warn)]" },
+  missed: { label: "Missed", cls: "bg-[var(--err)]" },
+  // A hollow grey dot, not red: the athlete chose this one, so it must not
+  // read like a failure sitting next to "Missed".
+  skipped: { label: "Skipped", cls: "border border-gray-500 bg-transparent" },
+  today: { label: "Today", cls: "bg-orange-500" },
+  upcoming: { label: "Upcoming", cls: "bg-gray-600" },
 };
 
 /**
@@ -38,10 +37,9 @@ export const STATUS_STYLES: Record<
 export function SessionRow({ session }: { session: SessionWithStatus }) {
   const style = STATUS_STYLES[session.status];
   return (
-    <div className="flex items-center gap-4 p-3 rounded-lg border border-gray-800 bg-gray-950/50">
-      <span
-        className={`flex-shrink-0 w-20 py-1 text-center text-xs font-semibold rounded-full border ${style.cls}`}
-      >
+    <div className="flex items-center gap-4 p-3 rounded-lg border border-gray-700 bg-gray-950/50">
+      <span className="tag w-24 flex-shrink-0 gap-2 text-gray-400">
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.cls}`} aria-hidden />
         {style.label}
       </span>
       <div className="flex-1 min-w-0">
@@ -52,7 +50,7 @@ export function SessionRow({ session }: { session: SessionWithStatus }) {
         >
           {session.name}
         </p>
-        <p className="text-gray-500 text-xs">
+        <p className="text-gray-500 text-xs mt-0.5">
           {formatSessionDate(session.date)} ·{" "}
           {session.isCustom
             ? session.discipline
@@ -61,7 +59,7 @@ export function SessionRow({ session }: { session: SessionWithStatus }) {
         </p>
       </div>
       <div className="text-right flex-shrink-0">
-        <p className="text-white text-sm font-semibold">{sessionVolume(session)}</p>
+        <p className="font-data tabular-nums text-white text-sm">{sessionVolume(session)}</p>
       </div>
     </div>
   );

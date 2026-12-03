@@ -22,13 +22,14 @@ interface FitnessData {
 
 // Dedicated heart-rate zone ramp (see --zone-* in globals.css). Kept separate
 // from the discipline colors so the Z1→Z5 scale reads as its own sequence and
-// Z2 stays blue regardless of how ride/run/swim are themed.
+// Z2 stays blue regardless of how ride/run/swim are themed. The colour sits in
+// a small dot; the zone's name and bpm stay neutral text.
 const ZONE_COLORS = [
-  "bg-[var(--zone-1)]/15 text-[var(--zone-1)] border-[var(--zone-1)]/35",
-  "bg-[var(--zone-2)]/15 text-[var(--zone-2)] border-[var(--zone-2)]/35",
-  "bg-[var(--zone-3)]/15 text-[var(--zone-3)] border-[var(--zone-3)]/35",
-  "bg-[var(--zone-4)]/15 text-[var(--zone-4)] border-[var(--zone-4)]/35",
-  "bg-[var(--zone-5)]/15 text-[var(--zone-5)] border-[var(--zone-5)]/35",
+  "bg-[var(--zone-1)]",
+  "bg-[var(--zone-2)]",
+  "bg-[var(--zone-3)]",
+  "bg-[var(--zone-4)]",
+  "bg-[var(--zone-5)]",
 ];
 
 const ZONE_NAMES = ["Z1", "Z2", "Z3", "Z4", "Z5"];
@@ -131,7 +132,7 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
         // Defensive: a batch that reports neither progress nor completion would
         // otherwise spin this loop forever.
         if (batch.processed === 0) break;
-        setSyncNote(`Scanned ${scanned} runs, ${batch.remaining} to go...`);
+        setSyncNote(`Scanned ${scanned} runs, ${batch.remaining} to go…`);
       }
 
     } catch {
@@ -145,7 +146,7 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
 
   if (error) {
     return (
-      <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-5">
+      <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5">
         <p className="text-gray-500 text-sm">Could not load fitness profile.</p>
       </div>
     );
@@ -153,8 +154,8 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
 
   if (!data) {
     return (
-      <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-5">
-        <p className="text-gray-500 text-sm animate-pulse">Loading fitness profile...</p>
+      <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5">
+        <p className="text-gray-500 text-sm">Loading fitness profile…</p>
       </div>
     );
   }
@@ -169,18 +170,15 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
   if (wkg) profileStats.push({ label: "W/kg", value: wkg.toFixed(2) });
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-5 space-y-4">
-      <SectionLabel className="mb-0">Fitness Profile</SectionLabel>
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5 space-y-4">
+      <SectionLabel className="mb-0">Fitness profile</SectionLabel>
 
       {bodyStats && profileStats.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {profileStats.map((s) => (
-            <span
-              key={s.label}
-              className="px-2 py-1 rounded-md bg-gray-950/60 border border-gray-800 text-xs"
-            >
+            <span key={s.label} className="tag">
               <span className="text-gray-500">{s.label}</span>{" "}
-              <span className="text-white font-semibold">{s.value}</span>
+              <span className="font-data text-white font-medium">{s.value}</span>
             </span>
           ))}
         </div>
@@ -188,16 +186,21 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
 
       {hrZones.length > 0 && (
         <div>
-          <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-            HR Zones
+          <h3 className="label mb-2">
+            HR zones
           </h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {hrZones.map((z, i) => (
-              <div
-                key={`${z.min}-${z.max}`}
-                className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${ZONE_COLORS[i] ?? ZONE_COLORS[0]}`}
-              >
-                {ZONE_NAMES[i] ?? `Z${i + 1}`} {z.min}{z.max === -1 ? "+" : `–${z.max}`}
+              <div key={`${z.min}-${z.max}`} className="tag text-gray-300">
+                <span
+                  className={`h-2 w-2 rounded-full ${ZONE_COLORS[i] ?? ZONE_COLORS[0]}`}
+                  aria-hidden
+                />
+                <span className="font-medium">{ZONE_NAMES[i] ?? `Z${i + 1}`}</span>
+                <span className="font-data">
+                  {z.min}
+                  {z.max === -1 ? "+" : `–${z.max}`}
+                </span>
               </div>
             ))}
           </div>
@@ -206,11 +209,11 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
 
       {stats && (
         <div>
-          <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">
-            Season Totals
+          <h3 className="label mb-2">
+            Season totals
           </h3>
           <div className="space-y-1 text-xs">
-            <div className="grid grid-cols-[auto_1fr_1fr] gap-2 text-gray-500 text-[10px] uppercase tracking-wider">
+            <div className="meta grid grid-cols-[auto_1fr_1fr] gap-2">
               <span />
               <span className="text-right">4 wks</span>
               <span className="text-right">YTD</span>
@@ -221,14 +224,14 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
               ["Run", "run", stats.recent_run_totals, stats.ytd_run_totals, "text-green-400"],
             ] as const).map(([label, discipline, recent, ytd, color]) => (
               <div key={label} className="grid grid-cols-[auto_1fr_1fr] gap-2">
-                <span className={`font-semibold inline-flex items-center gap-1.5 ${color}`}>
-                  <DisciplineGlyph discipline={discipline as Discipline} size={13} />
+                <span className="font-medium inline-flex items-center gap-2 text-gray-200">
+                  <DisciplineGlyph discipline={discipline as Discipline} size={12} className={color} />
                   {label}
                 </span>
-                <span className="text-right text-gray-300">
+                <span className="text-right font-data text-gray-300">
                   {formatKm(recent.distance)} · {formatHours(recent.moving_time)}
                 </span>
-                <span className="text-right text-gray-300">
+                <span className="text-right font-data text-gray-300">
                   {formatKm(ytd.distance)} · {formatHours(ytd.moving_time)}
                 </span>
               </div>
@@ -238,51 +241,49 @@ export function FitnessProfile({ bodyStats = true }: { bodyStats?: boolean } = {
       )}
 
       <div>
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <h3 className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-            Personal Bests
-            <span className="px-1.5 py-px rounded-full border border-gray-700 bg-gray-950/60 text-gray-400 tracking-normal">
-              {currentYear}
-            </span>
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <h3 className="label flex items-center gap-2">
+            Personal bests
+            <span className="meta">{currentYear}</span>
           </h3>
           <button
             type="button"
             onClick={syncYear}
             disabled={syncing}
-            className="px-2 py-0.5 rounded-[8px] border border-gray-700 bg-gray-950/60 text-[10px] text-gray-400 hover:text-white hover:border-gray-600 disabled:opacity-50 disabled:cursor-default cursor-pointer transition-colors"
+            className="btn btn-sm btn-secondary"
           >
-            {syncing ? "Scanning..." : "Scan year"}
+            {syncing ? "Scanning…" : "Scan year"}
           </button>
         </div>
         {personalBests.length === 0 ? (
-          <p className="text-gray-600 text-[11px] leading-snug">
+          <p className="text-gray-500 text-xs leading-snug">
             {`No bests recorded for ${currentYear} yet. Scan the year to read best efforts from every run you've logged since January.`}
           </p>
         ) : (
           <>
-            <p className="text-gray-500 text-[11px] leading-snug mb-1.5">
-              Your best efforts so far in {currentYear}.
+            <p className="text-gray-500 text-xs leading-snug mb-2">
+              Your best efforts so far in {currentYear}
               {(() => {
                 const range = formatPbRange(personalBests);
                 return range ? <span className="block">{range}</span> : null;
               })()}
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {personalBests.map((pb) => (
                 <div
                   key={pb.name}
                   title={`${pb.activityName} · ${pb.activityDate}`}
-                  className="px-2 py-0.5 rounded-full border border-gray-700 bg-gray-950/60 text-[11px]"
+                  className="tag"
                 >
                   <span className="text-gray-400">{pb.name}</span>{" "}
-                  <span className="text-white font-semibold">{formatPbTime(pb.moving_time)}</span>
+                  <span className="font-data text-white font-medium">{formatPbTime(pb.moving_time)}</span>
                 </div>
               ))}
             </div>
           </>
         )}
         {syncNote && (
-          <p className="text-gray-600 text-[11px] leading-snug mt-1.5">{syncNote}</p>
+          <p className="text-gray-500 text-xs leading-snug mt-2">{syncNote}</p>
         )}
       </div>
     </div>

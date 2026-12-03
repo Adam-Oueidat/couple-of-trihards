@@ -131,7 +131,7 @@ export function RepChart({ set }: { set: RepSet }) {
             ))}
       </svg>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-data text-[11px] text-gray-500">
+      <div className="meta mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-3 rounded-sm" style={{ background: "var(--accent)" }} aria-hidden />
           Rep
@@ -154,7 +154,7 @@ export function RepChart({ set }: { set: RepSet }) {
             Heart rate {hrMin}–{hrMax} bpm
           </span>
         )}
-        <span className="text-gray-600">height = speed · width = time</span>
+        <span className="text-gray-600">Height = speed · width = time</span>
       </div>
     </div>
   );
@@ -164,9 +164,9 @@ export function RepChart({ set }: { set: RepSet }) {
 export function RepTable({ set }: { set: RepSet }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[320px] font-data text-[11px]">
+      <table className="w-full min-w-[320px] font-data text-xs tabular-nums">
         <thead>
-          <tr className="text-left uppercase tracking-wider text-gray-600">
+          <tr className="text-left text-gray-500">
             <th className="py-1 pr-3 font-normal">Rep</th>
             <th className="py-1 pr-3 font-normal">Dist</th>
             <th className="py-1 pr-3 font-normal">Time</th>
@@ -177,7 +177,7 @@ export function RepTable({ set }: { set: RepSet }) {
         </thead>
         <tbody className="text-gray-400">
           {set.reps.map((r) => (
-            <tr key={r.index} className="border-t border-gray-800">
+            <tr key={r.index} className="border-t border-gray-700">
               <td className="py-1 pr-3 tabular-nums">{r.index}</td>
               <td className="py-1 pr-3 tabular-nums">{r.meters} m</td>
               <td className="py-1 pr-3 tabular-nums">{formatSecondsAsClock(r.seconds)}</td>

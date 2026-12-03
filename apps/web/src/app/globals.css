@@ -1,22 +1,21 @@
 @import "tailwindcss";
 
 /* ---------- Palette ----------
-   One idea across both themes: race morning. The course is marked out in
-   marshal's spray paint (the fluoro-pink arrows, mount line and turnaround
-   dots on the tarmac), and that paint is the accent in both modes. The
-   signature that carries it is the dashed threshold line on the Next Up
-   workout profile: the line every session is drawn against.
+   One idea across both themes: the year between a beginner's first nervous
+   open-water swim and an Ironman finish. The accent is "first light", the sky
+   over the lake at a 6 am swim start: a soft apricot that says you have
+   started, not a race-day shout. The signature that carries it is the dashed
+   threshold line on the Next Up workout profile, the line every session is
+   drawn against.
 
    Light: "Tyvek and concrete" — race-bib white cards on cool concrete, asphalt
-          ink, course-paint magenta.
-   Dark : "Espresso" — the warm dark earth tones and cream type are kept; the
-          accent becomes the same course paint, lifted to fluoro.
+          ink, a deep apricot accent.
+   Dark : "Lake before dawn" — neutral graphite chrome, the apricot lifted.
 
-   Why magenta: every other hue already means something here. Run/ride/swim/
+   Why apricot: every other hue already means something here. Run/ride/swim/
    strength are green/blue/cyan/violet, the HR zones ramp grey→blue→green→
-   amber→red, and --err/--warn are red/amber. The old terracotta sat between
-   --err and --warn; magenta is the one free slot (OKLab ΔE ≥ 13 from --err
-   and --strength in both themes).
+   amber→red, and --err is red. --warn moves to a yellow-brown in light (it was
+   orange-brown) so it stays apart from the accent; in dark it is yellow.
 
    Disciplines stay semantic in both themes (run=green, ride=blue, swim=cyan,
    strength=violet) and are kept apart from the zone ramp: in light they are
@@ -34,10 +33,10 @@
   --text-muted: #525b64; /* 5.3:1 on --inset */
   --text-faint: #707983; /* 3.4:1 on --inset, 3.7:1 on --page */
 
-  --accent: #b0127f; /* course paint */
-  --accent-hover: #8e0c66;
-  --accent-soft: #b0127f26;
-  --accent-fg: #ffffff; /* 6.5:1 on --accent */
+  --accent: #a84a17; /* first light, deep */
+  --accent-hover: #8f3f13;
+  --accent-soft: #a84a1726;
+  --accent-fg: #ffffff; /* 5.7:1 on --accent; accent as text 5.6:1 on --card, 4.8:1 on --page */
 
   --run: #4a6c0a;
   --ride: #1e44c8;
@@ -53,30 +52,30 @@
   --zone-5: #dc2626; /* VO2 / max — red */
 
   --err: #b91c1c;
-  --warn: #a34a06;
+  --warn: #8a6400;
   --ok: #137036;
 
   --chart-grid: #cdd2d6;
 }
 
 .dark {
-  /* Espresso night: warm dark earth tones and cream type, with the course
-     paint at full fluoro. Disciplines keep their canonical hues, lifted for
-     the dark ground; swim is cyan so it stays clear of the Z3 green. */
-  --page: #14100b;
-  --card: #1e1812;
-  --inset: #29211a;
-  --border-soft: #382d22;
+  /* Lake before dawn: a neutral graphite ramp, so hours of reading never sit
+     on a coloured surface. The world lives in the accent (first light), the
+     discipline inks and the charts, not in the chrome. */
+  --page: #131315;
+  --card: #1a1a1d;
+  --inset: #242427;
+  --border-soft: #2f2f33;
 
-  --text-primary: #f4ead6;
-  --text-secondary: #ccbf9c;
-  --text-muted: #9a8c6e; /* 5.3:1 on --card, 4.8:1 on --inset */
-  --text-faint: #7c6e54; /* 3.2:1 on --inset: helper text stays legible */
+  --text-primary: #ededee;
+  --text-secondary: #a8a8ae;
+  --text-muted: #8e8e95; /* 5.3:1 on --card, 4.8:1 on --inset */
+  --text-faint: #74747b; /* 3.7:1 on --card, 3.3:1 on --inset */
 
-  --accent: #ff66cc; /* course paint, fluoro */
-  --accent-hover: #ff8fd8;
-  --accent-soft: #ff66cc26;
-  --accent-fg: #14100b; /* 7.2:1 on --accent */
+  --accent: #ffa66b; /* first light */
+  --accent-hover: #ffbd8f;
+  --accent-soft: #ffa66b26;
+  --accent-fg: #131315; /* 9.7:1 on --accent; accent as text 9.0:1 on --card */
 
   --run: #bef264;
   --ride: #60a5fa;
@@ -84,9 +83,9 @@
   --strength: #c084fc;
 
   /* Heart-rate zones: cool→hot ramp, independent of the discipline colors.
-     Z1 is a warm grey to sit in the espresso ground; Z2 is a deeper blue than
-     --ride (#60a5fa) so the zone scale owns its identity. */
-  --zone-1: #a39d92; /* recovery — grey */
+     Z2 is a deeper blue than --ride (#60a5fa) so the zone scale owns its
+     identity. */
+  --zone-1: #9a9aa2; /* recovery — grey */
   --zone-2: #2f74ec; /* endurance — blue */
   --zone-3: #34d399; /* tempo — green */
   --zone-4: #fbbf24; /* threshold — amber */
@@ -96,7 +95,7 @@
   --warn: #facc15;
   --ok: #4ade80;
 
-  --chart-grid: #382d22;
+  --chart-grid: #2f2f33;
 }
 
 /* The theme is a class on <html>, set before first paint by the inline script
@@ -112,6 +111,9 @@
    stays "page background", `bg-gray-900` stays "card surface", etc.
 */
 @theme inline {
+  /* One easing curve for every transition and entrance. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* Body and data faces from next/font (layout.tsx). Without these the body
      falls back to Tailwind's system stack and Geist is never used. */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -133,7 +135,7 @@
   --color-white: var(--text-primary);
 
   /* Accent (was orange). `text-accent-fg` is the foreground for anything
-     filled with the accent: white on magenta, espresso on fluoro pink. Never put
+     filled with the accent: white on deep apricot, graphite on light apricot. Never put
      `text-white` (= primary text) on an accent fill — it is cream in dark. */
   --color-accent-fg: var(--accent-fg);
   --color-orange-600: var(--accent-hover);
@@ -216,11 +218,11 @@ body {
 .hero-rise {
   animation: hero-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* Marker rests at its true position (left: inline %); the keyframe makes
-   it travel out from the neutral centre on first paint. */
+/* The marker track rests shifted to its true position (inline transform);
+   the keyframe starts it at the neutral centre on first paint. */
 @keyframes gauge-travel {
   from {
-    left: 50%;
+    transform: translateX(0);
   }
 }
 .gauge-marker {
@@ -252,6 +254,112 @@ body {
   ::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Shared components (unslop pass) ----------
+   The few control and text styles every screen uses, so the same thing is the
+   same size everywhere. Sentence case throughout: uppercase belongs only to
+   the display face (page titles, the Next Up headline, the wordmark).
+
+   .label   section label above a group: 13px, medium, secondary text
+   .meta    counts, dates, units: mono 12px, muted, tabular
+   .tag     a quiet text tag (plan source, race status): 12px, hairline, 6px radius
+   .btn     36px control, 8px radius, 14px medium text; sizes .btn-sm (32px)
+            and .btn-lg (44px). Roles: .btn-primary (accent), .btn-secondary
+            (raised surface + hairline), .btn-quiet (text only), .btn-danger. */
+@layer components {
+  .label {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .meta {
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-soft);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--text-muted);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .btn-lg {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+  .btn-secondary {
+    background: var(--inset);
+    border-color: var(--border-soft);
+    color: var(--text-primary);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--text-faint);
+  }
+  .btn-quiet {
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0 8px;
+  }
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: var(--inset);
+  }
+  .btn-danger {
+    background: transparent;
+    border-color: var(--border-soft);
+    color: var(--err);
+  }
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--err);
   }
 }
 

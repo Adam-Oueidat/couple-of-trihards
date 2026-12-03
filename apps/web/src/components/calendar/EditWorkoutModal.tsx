@@ -42,16 +42,16 @@ export function EditWorkoutModal({
         onClick={() => setEditWorkoutForm(null)}
         className="absolute inset-0 bg-black/70 cursor-default"
       />
-      <div className="relative bg-gray-900 border border-gray-800 rounded-[14px] w-full max-w-md p-7">
+      <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6">
         <button
           type="button"
           aria-label="Close"
           onClick={() => setEditWorkoutForm(null)}
-          className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-md text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
         >
           ×
         </button>
-        <h3 className="text-white font-bold mb-4 pr-8">
+        <h3 className="text-base text-white font-medium mb-4 pr-8">
           Edit workout ·{" "}
           {new Date(editWorkoutForm.date + "T12:00:00").toLocaleDateString("en-US", {
             weekday: "short",
@@ -62,8 +62,8 @@ export function EditWorkoutModal({
 
         <div className="space-y-4">
           {editWorkoutForm.notes && (
-            <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-orange-400 mb-1">
+            <div className="rounded-lg border border-gray-700 bg-gray-800 px-3 py-3">
+              <p className="label mb-1">
                 {editWorkoutForm.addedBy === "coach" ? "Coach note" : "Note"}
               </p>
               <p className="text-sm text-gray-200 leading-snug whitespace-pre-line">
@@ -78,7 +78,7 @@ export function EditWorkoutModal({
                 type="button"
                 key={d}
                 onClick={() => setEditWorkoutForm({ ...editWorkoutForm, discipline: d })}
-                className={`flex-1 py-1.5 rounded-[8px] text-xs font-semibold border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                className={`flex-1 h-8 rounded-lg text-xs font-medium border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                   editWorkoutForm.discipline === d
                     ? DISCIPLINE_PILL[d]
                     : "border-gray-700 text-gray-500"
@@ -141,14 +141,14 @@ export function EditWorkoutModal({
             />
           </div>
 
-          {editWorkoutError && <p className="text-red-400 text-xs">{editWorkoutError}</p>}
+          {editWorkoutError && <p className="text-red-400 text-[13px]">{editWorkoutError}</p>}
 
           <div className="flex items-center justify-between pt-3">
             <button
               type="button"
               onClick={onDelete}
               disabled={editWorkoutSaving}
-              className="text-sm font-medium text-red-400 hover:text-red-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn btn-danger"
             >
               Delete
             </button>
@@ -156,9 +156,9 @@ export function EditWorkoutModal({
               type="button"
               onClick={onSave}
               disabled={editWorkoutSaving || !editWorkoutForm.name.trim()}
-              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
+              className="btn btn-primary px-8"
             >
-              {editWorkoutSaving ? "Saving..." : "Save"}
+              {editWorkoutSaving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>

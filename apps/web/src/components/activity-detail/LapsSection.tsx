@@ -24,19 +24,17 @@ export function LapsSection({ laps, discipline, isRide }: Props) {
 
   return (
       <div>
-        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-          Laps
-        </h3>
+        <h3 className="label mb-2">Laps</h3>
         <LapChart laps={laps} discipline={discipline} />
 
         <button
           type="button"
           onClick={() => setLapsOpen((o) => !o)}
           aria-expanded={lapsOpen}
-          className="mt-2 flex items-center gap-1.5 text-gray-400 hover:text-white text-xs transition-colors cursor-pointer"
+          className="btn btn-quiet btn-sm mt-2 -ml-2 gap-1.5"
         >
           <span
-            className={`inline-block transition-transform ${lapsOpen ? "rotate-90" : ""}`}
+            className={`inline-block transition-transform duration-150 ease-[var(--ease-out)] ${lapsOpen ? "rotate-90" : ""}`}
             aria-hidden
           >
             ›
@@ -45,10 +43,10 @@ export function LapsSection({ laps, discipline, isRide }: Props) {
         </button>
 
         {lapsOpen && (
-          <div className="mt-2 border border-gray-800 rounded-lg overflow-hidden">
+          <div className="mt-2 border border-gray-700 rounded-lg overflow-hidden">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-950/60 text-gray-500 text-xs">
+                <tr className="bg-gray-800 text-gray-500 text-xs">
                   <th className="text-left px-3 py-2 font-medium">Lap</th>
                   <th className="text-left px-3 py-2 font-medium">Dist</th>
                   <th className="text-left px-3 py-2 font-medium">Time</th>
@@ -73,30 +71,30 @@ export function LapsSection({ laps, discipline, isRide }: Props) {
               </thead>
               <tbody>
                 {laps.map((lap) => (
-                  <tr key={lap.id} className="border-t border-gray-800 text-gray-300">
-                    <td className="px-3 py-1.5">{lap.lap_index}</td>
-                    <td className="px-3 py-1.5">
+                  <tr key={lap.id} className="border-t border-gray-700 text-gray-300 font-data tabular-nums">
+                    <td className="px-3 py-2">{lap.lap_index}</td>
+                    <td className="px-3 py-2">
                       {formatLapDistance(lap.distance, discipline)}
                     </td>
-                    <td className="px-3 py-1.5">{formatTime(lap.moving_time)}</td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-2">{formatTime(lap.moving_time)}</td>
+                    <td className="px-3 py-2">
                       {formatSplitPace(lap.average_speed, discipline)}
                     </td>
-                    <td className="px-3 py-1.5 hidden sm:table-cell">
+                    <td className="px-3 py-2 hidden sm:table-cell">
                       {lap.average_heartrate ? `${lap.average_heartrate.toFixed(0)} bpm` : "-"}
                     </td>
                     {showPower && (
-                      <td className="px-3 py-1.5">
+                      <td className="px-3 py-2">
                         {lap.average_watts ? `${Math.round(lap.average_watts)} W` : "-"}
                       </td>
                     )}
                     {showCadence && (
-                      <td className="px-3 py-1.5 hidden sm:table-cell">
+                      <td className="px-3 py-2 hidden sm:table-cell">
                         {lap.average_cadence ? cadenceOf(lap.average_cadence) : "-"}
                       </td>
                     )}
                     {!isRide && discipline !== "swim" && (
-                      <td className="px-3 py-1.5 hidden sm:table-cell">
+                      <td className="px-3 py-2 hidden sm:table-cell">
                         {lap.total_elevation_gain
                           ? `${Math.round(lap.total_elevation_gain)} m`
                           : "-"}

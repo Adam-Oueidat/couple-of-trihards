@@ -42,11 +42,11 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
 
   if (totals.sessions === 0 && prior.sessions === 0) {
     return (
-      <div className="px-6 py-10 text-center sm:px-7">
-        <p className="font-display text-lg text-gray-300">
+      <div className="px-6 py-10 text-center">
+        <p className="text-base font-medium text-gray-300">
           Nothing to summarise yet
         </p>
-        <p className="mx-auto mt-1.5 max-w-sm text-sm text-gray-500">
+        <p className="mx-auto mt-2 max-w-sm text-sm text-gray-500">
           Once you have a few weeks of synced activities, this reads them back to
           you — volume, consistency, fitness, and where the time actually went.
         </p>
@@ -55,7 +55,7 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
   }
 
   return (
-    <div className="p-6 sm:p-7">
+    <div className="p-6">
       <BlockStrip recap={recap} />
 
       <Rule className="my-6" />
@@ -102,10 +102,8 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
           The comparison is the point: a triathlete's imbalance only shows up
           across blocks, never inside one week. */}
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
-          Where the time went
-        </span>
-        <span className="font-data text-[11px] text-gray-600">
+        <span className="label">Where the time went</span>
+        <span className="meta">
           share of hours · previous block in brackets
         </span>
       </div>
@@ -120,11 +118,10 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
               key={key}
               className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[72px_minmax(0,1fr)_auto]"
             >
-              <span
-                className="inline-flex items-center gap-1.5 font-display text-[13px] uppercase tracking-wider"
-                style={{ color: DISCIPLINE_COLOR[key] }}
-              >
-                <DisciplineGlyph discipline={key} size={13} />
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-400">
+                <span className="inline-flex" style={{ color: DISCIPLINE_COLOR[key] }}>
+                  <DisciplineGlyph discipline={key} size={16} />
+                </span>
                 {DISCIPLINE_LABEL[key]}
               </span>
               <div>
@@ -133,17 +130,17 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
                   color={DISCIPLINE_COLOR[key]}
                   title={`${DISCIPLINE_LABEL[key]}: ${formatDuration(now.minutes)}`}
                 />
-                <div className="mt-1.5 font-data text-[11px] text-gray-500">
+                <div className="meta mt-2">
                   {now.sessions === 0
                     ? "nothing logged"
                     : `${formatDuration(now.minutes)}${key === "strength" ? "" : key === "swim" ? ` · ${formatSwimMetres(now.km * 1000)}` : ` · ${now.km.toFixed(1)} km`} · ${now.sessions} session${now.sessions === 1 ? "" : "s"}`}
                 </div>
               </div>
               <div className="text-right">
-                <div className="font-display text-lg leading-none tabular-nums text-gray-200">
+                <div className="font-data text-lg leading-none tabular-nums text-white">
                   {share[key]}%
                 </div>
-                <div className="mt-1 font-data text-[11px] text-gray-600">
+                <div className="meta mt-1">
                   {was.minutes > 0 || now.minutes > 0
                     ? `(${priorShare[key]}%${drift === 0 ? "" : drift > 0 ? ` ↑${drift}` : ` ↓${Math.abs(drift)}`})`
                     : "—"}
@@ -158,10 +155,8 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
         <>
           <Rule className="my-6" />
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
-              What it says
-            </span>
-            <span className="font-data text-[11px] text-gray-600">
+            <span className="label">What it says</span>
+            <span className="meta">
               read from the figures above
             </span>
           </div>

@@ -171,13 +171,11 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-900 border border-gray-800 rounded-[14px] overflow-hidden">
-      <div className="px-5 py-3 border-b border-gray-800 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-            AI Coach
-          </h2>
-          <p className="text-gray-600 text-xs mt-0.5">
+    <div className="flex flex-col h-full bg-gray-900 border border-gray-700 rounded-2xl overflow-hidden">
+      <div className="px-5 py-3 border-b border-gray-700 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-white">Coach</h2>
+          <p className="text-gray-500 text-xs mt-0.5">
             Grounded in your last 12 months of Strava data
           </p>
         </div>
@@ -187,7 +185,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
               type="button"
               onClick={clearChat}
               disabled={loading}
-              className="text-xs text-gray-400 hover:text-gray-200 border border-gray-700 hover:border-gray-600 rounded-[8px] px-3 py-1 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn btn-secondary btn-sm"
             >
               New chat
             </button>
@@ -197,7 +195,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
               type="button"
               onClick={onClose}
               aria-label="Close coach"
-              className="text-xs text-gray-400 hover:text-gray-200 border border-gray-700 hover:border-gray-600 rounded-[8px] px-3 py-1 transition-colors cursor-pointer"
+              className="btn btn-quiet btn-sm"
             >
               Close
             </button>
@@ -208,16 +206,14 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {messages.length === 0 && (
           <div className="h-full flex flex-col items-center justify-center gap-3">
-            <p className="text-gray-500 text-sm">
-              Ask anything about your training.
-            </p>
+            <p className="text-gray-500 text-sm">Ask anything about your training</p>
             <div className="flex flex-col gap-2 w-full max-w-md">
               {SUGGESTIONS.map((s) => (
                 <button
                   type="button"
                   key={s}
                   onClick={() => send(s)}
-                  className="text-left text-sm text-gray-300 bg-gray-800 hover:bg-gray-750 border border-gray-700 hover:border-gray-600 rounded-[10px] px-4 py-2.5 transition-colors cursor-pointer"
+                  className="text-left text-sm text-gray-300 bg-gray-800 border border-gray-700 hover:border-gray-600 hover:text-white rounded-lg px-4 py-2.5 transition-colors cursor-pointer"
                 >
                   {s}
                 </button>
@@ -232,10 +228,10 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
             className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`max-w-[80%] rounded-[14px] px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
+              className={`max-w-[80%] rounded-xl px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
                 m.role === "user"
-                  ? "bg-orange-500 text-accent-fg"
-                  : "bg-gray-800 text-gray-200 border border-gray-700"
+                  ? "bg-gray-800 text-gray-100"
+                  : "text-gray-200 border border-gray-700"
               }`}
             >
               {m.content || (
@@ -252,7 +248,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
       </div>
 
       {error && (
-        <p className="px-5 py-2 text-red-400 text-xs bg-red-500/10 border-t border-red-500/30">
+        <p className="px-5 py-2 text-red-400 text-xs border-t border-gray-700">
           {error}
         </p>
       )}
@@ -262,19 +258,19 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
           e.preventDefault();
           send(input);
         }}
-        className="flex gap-2 p-4 border-t border-gray-800"
+        className="flex gap-2 p-4 border-t border-gray-700"
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label="Message to your coach"
-          placeholder="Ask your coach..."
-          className="flex-1 bg-gray-800 border border-gray-700 rounded-[10px] px-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+          placeholder="Ask your coach"
+          className="h-9 min-w-0 flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 text-sm text-white placeholder-gray-500 transition-colors focus:outline-none focus:border-orange-500"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="px-5 py-2.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold rounded-[10px] transition-colors cursor-pointer"
+          className="btn btn-primary"
         >
           Send
         </button>

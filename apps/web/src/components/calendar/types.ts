@@ -23,7 +23,23 @@ export interface CalendarDayActions {
  * not happening. Shared by the grid and the agenda so both read the same.
  */
 export const SKIPPED_CHIP =
-  "bg-gray-500/10 text-gray-500 border-dashed border-gray-600";
+  "bg-transparent text-gray-500 border-dashed border-gray-600";
 
 export const SKIPPED_BADGE =
-  "inline-flex items-center rounded-full border border-dashed border-gray-600 text-gray-400 uppercase tracking-wide flex-shrink-0";
+  "inline-flex items-center rounded-[4px] border border-dashed border-gray-600 text-gray-400 flex-shrink-0";
+
+/**
+ * A planned session or custom workout: a neutral chip whose discipline shows
+ * once, in the glyph's colour (see DISCIPLINE_GLYPH). Text stays neutral so a
+ * dense month of chips reads as text, not as a wall of tints.
+ */
+export const PLAN_CHIP = "bg-gray-800 border-gray-700 text-gray-200";
+
+/** The one place a chip carries its discipline colour: the glyph. */
+export const DISCIPLINE_GLYPH: Record<string, string> = {
+  run: "text-[var(--run)]",
+  ride: "text-[var(--ride)]",
+  swim: "text-[var(--swim)]",
+  strength: "text-[var(--strength)]",
+  other: "text-gray-500",
+};

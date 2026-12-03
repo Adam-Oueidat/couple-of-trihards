@@ -35,8 +35,8 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
         onClick={() => setForm(null)}
         className="absolute inset-0 bg-black/70 cursor-default"
       />
-      <div className="relative bg-gray-900 border border-gray-800 rounded-[14px] w-full max-w-sm p-6">
-        <h3 className="text-white font-bold mb-4">
+      <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm p-6">
+        <h3 className="text-base text-white font-medium mb-4">
           Add workout ·{" "}
           {new Date(form.date + "T12:00:00").toLocaleDateString("en-US", {
             weekday: "short",
@@ -52,7 +52,7 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
                 type="button"
                 key={d}
                 onClick={() => setForm({ ...form, discipline: d })}
-                className={`flex-1 py-1.5 rounded-[8px] text-xs font-semibold border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                className={`flex-1 h-8 rounded-lg text-xs font-medium border capitalize transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                   form.discipline === d
                     ? DISCIPLINE_PILL[d]
                     : "border-gray-700 text-gray-500"
@@ -111,13 +111,13 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
             />
           </div>
 
-          {error && <p className="text-red-400 text-xs">{error}</p>}
+          {error && <p className="text-red-400 text-[13px]">{error}</p>}
 
           <div className="flex gap-2 pt-1">
             <button
               type="button"
               onClick={() => setForm(null)}
-              className="flex-1 py-2 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-sm transition-colors cursor-pointer"
+              className="btn btn-secondary flex-1"
             >
               Cancel
             </button>
@@ -125,9 +125,9 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
               type="button"
               onClick={onSubmit}
               disabled={saving || !form.name.trim()}
-              className="flex-1 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
+              className="btn btn-primary flex-1"
             >
-              {saving ? "Saving..." : "Add"}
+              {saving ? "Saving…" : "Add"}
             </button>
           </div>
         </div>

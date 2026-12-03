@@ -3,10 +3,15 @@
 import type { PlannedSession, StravaActivity } from "@trihards/core";
 import type { CustomWorkout } from "@/lib/workouts";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
 import { sessionLabel } from "./session-label";
 import { ActivityChip } from "./ActivityChip";
-import { SKIPPED_BADGE, SKIPPED_CHIP, type CalendarDayActions } from "./types";
+import {
+  DISCIPLINE_GLYPH,
+  PLAN_CHIP,
+  SKIPPED_BADGE,
+  SKIPPED_CHIP,
+  type CalendarDayActions,
+} from "./types";
 
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
@@ -65,14 +70,14 @@ export function MobileAgenda({
             durationMin: "",
           })
         }
-        className="w-full mb-2 py-2.5 rounded-lg border border-dashed border-gray-700 text-gray-400 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+        className="btn btn-secondary w-full h-10 mb-2"
       >
         + Add workout
       </button>
 
       {agendaDays.length === 0 ? (
         <p className="text-gray-500 text-sm text-center py-8">
-          Nothing scheduled this month.
+          Nothing scheduled this month
         </p>
       ) : (
         <ul className="space-y-2">
@@ -83,14 +88,14 @@ export function MobileAgenda({
                 key={dateStr}
                 className={`rounded-lg border p-3 ${
                   isToday
-                    ? "border-orange-500/60 bg-orange-500/5"
-                    : "border-gray-800 bg-gray-950/40"
+                    ? "border-orange-500 bg-gray-950/40"
+                    : "border-gray-700 bg-gray-950/40"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span
-                    className={`text-xs font-semibold uppercase tracking-wider ${
-                      isToday ? "text-orange-400" : "text-gray-500"
+                    className={`text-[13px] font-medium ${
+                      isToday ? "text-white" : "text-gray-400"
                     }`}
                   >
                     {AGENDA_DATE_FMT.format(date)}
@@ -107,7 +112,7 @@ export function MobileAgenda({
                         durationMin: "",
                       })
                     }
-                    className="text-orange-400 text-xs font-semibold px-2 py-1.5 -mr-1 rounded-md cursor-pointer"
+                    className="btn btn-sm btn-quiet -mr-2"
                   >
                     + Add
                   </button>
@@ -122,8 +127,8 @@ export function MobileAgenda({
                         <button
                           type="button"
                           onClick={() => openSessionEditor(s)}
-                          className={`flex-1 min-w-0 px-2.5 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${
-                            skipped ? SKIPPED_CHIP : DISCIPLINE_PILL[s.discipline]
+                          className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${
+                            skipped ? SKIPPED_CHIP : PLAN_CHIP
                           } ${
                             skipped
                               ? ""
@@ -137,7 +142,7 @@ export function MobileAgenda({
                           <DisciplineGlyph
                             discipline={s.discipline}
                             size={12}
-                            className="flex-shrink-0 opacity-80"
+                            className={`flex-shrink-0 ${skipped ? "" : DISCIPLINE_GLYPH[s.discipline]}`}
                           />
                           <span className="min-w-0 flex-1">
                             <span
@@ -148,14 +153,14 @@ export function MobileAgenda({
                             {/* The reason sits under the name rather than in a
                                 tooltip: there is no hover on a phone. */}
                             {skipped && s.skipReason && (
-                              <span className="block truncate text-[10px] text-gray-500 mt-0.5">
+                              <span className="block truncate text-xs text-gray-500 mt-1">
                                 {s.skipReason}
                               </span>
                             )}
                           </span>
                           {skipped && (
                             <span
-                              className={`${SKIPPED_BADGE} px-1.5 text-[9px] font-semibold`}
+                              className={`${SKIPPED_BADGE} px-1.5 text-xs`}
                             >
                               Skipped
                             </span>
@@ -166,7 +171,7 @@ export function MobileAgenda({
                             type="button"
                             onClick={() => resetMove(s.id)}
                             aria-label={`Reset to ${s.movedFrom}`}
-                            className="flex-shrink-0 px-2.5 py-2 rounded-lg border border-gray-800 text-gray-400 text-xs cursor-pointer"
+                            className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
                           >
                             ↺
                           </button>
@@ -180,14 +185,12 @@ export function MobileAgenda({
                       <button
                         type="button"
                         onClick={() => openWorkoutEditor(w)}
-                        className={`flex-1 min-w-0 px-2.5 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${
-                          DISCIPLINE_PILL[w.discipline]
-                        }`}
+                        className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${PLAN_CHIP}`}
                       >
                         <DisciplineGlyph
                           discipline={w.discipline}
                           size={12}
-                          className="flex-shrink-0 opacity-80"
+                          className={`flex-shrink-0 ${DISCIPLINE_GLYPH[w.discipline]}`}
                         />
                         <span className="truncate flex-1">
                           {w.distanceKm
@@ -202,7 +205,7 @@ export function MobileAgenda({
                         type="button"
                         onClick={() => removeWorkout(w.id)}
                         aria-label={`Remove ${w.name}`}
-                        className="flex-shrink-0 px-2.5 py-2 rounded-lg border border-gray-800 text-gray-400 text-xs cursor-pointer"
+                        className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
                       >
                         ×
                       </button>
@@ -216,7 +219,7 @@ export function MobileAgenda({
                   ))}
 
                   {sessions.length === 0 && custom.length === 0 && unplanned.length === 0 && (
-                    <p className="text-gray-600 text-xs">Rest day</p>
+                    <p className="text-gray-500 text-xs">Rest day</p>
                   )}
                 </div>
               </li>
