@@ -56,7 +56,7 @@ function SeriesChart({
               stroke="var(--accent)"
               strokeWidth={1.5}
               strokeDasharray="6 4"
-              label={{ value: reference.label, fill: "var(--text-muted)", fontSize: 11, position: "insideTopRight", style: axisStyle.style }}
+              label={{ value: reference.label, fill: "var(--text-muted)", fontSize: 12, position: "insideTopRight", style: axisStyle.style }}
             />
           )}
           <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={1.5} dot={false} connectNulls />

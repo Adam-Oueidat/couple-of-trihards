@@ -219,7 +219,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
       {/* Intensity mix. The title and caption change with the source, because
           session averages and real time in zone are different claims and the
           weaker one must never borrow the stronger one's words. */}
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="label">
           {timeInZone ? "Time in zone" : "Session average HR"}
         </span>
@@ -274,7 +274,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
 
       <Rule className="my-6" />
 
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="label">
           Aerobic efficiency
           <InfoHint text={HINTS.efficiency} />
@@ -290,7 +290,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
       {recap.sessions.length > 0 && session?.structure && (
         <>
           <Rule className="my-6" />
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="label">
               Interval sessions
             </span>
@@ -358,7 +358,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
       {insights.length > 0 && (
         <>
           <Rule className="my-6" />
-          <div className="mb-4 flex items-baseline justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="label">
               What it says
             </span>

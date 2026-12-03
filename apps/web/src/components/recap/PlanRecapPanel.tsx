@@ -162,7 +162,7 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
       {recap.byType.length > 0 && (
         <>
           <Rule className="my-6" />
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="label">Which sessions you kept</span>
             <span className="meta">
               done, partials included
@@ -206,7 +206,7 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
       {insights.length > 0 && (
         <>
           <Rule className="my-6" />
-          <div className="mb-4 flex items-baseline justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="label">What it says</span>
             <span className="meta">
               read from the figures above

@@ -89,7 +89,39 @@ export function buildChartPoints(
       cadence: cadence === undefined ? undefined : cadence * cadenceScale,
     });
   }
+  // Pace and cadence jump sample to sample (GPS speed especially), and drawn
+  // raw the line fills the chart. A short centred average shows the trend.
+  const window = Math.min(15, Math.max(3, Math.round(points.length / 40)));
+  const pace = rollingMean(points.map((p) => p.pace), window);
+  const cadence = rollingMean(points.map((p) => p.cadence), window);
+  for (let i = 0; i < points.length; i++) {
+    const p = pace[i];
+    if (p !== undefined) points[i].pace = isRide ? Math.round(p * 10) / 10 : Math.round(p * 100) / 100;
+    const c = cadence[i];
+    if (c !== undefined) points[i].cadence = Math.round(c);
+  }
   return points;
+}
+
+/**
+ * A centred moving average over `window` samples. Gaps stay gaps (a stop is
+ * not averaged into the pace either side of it), and the ends average over
+ * whatever samples they have.
+ */
+export function rollingMean(values: (number | undefined)[], window: number): (number | undefined)[] {
+  const half = Math.floor(window / 2);
+  return values.map((v, i) => {
+    if (v === undefined) return undefined;
+    let sum = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - half); j <= Math.min(values.length - 1, i + half); j++) {
+      const x = values[j];
+      if (x === undefined) continue;
+      sum += x;
+      n++;
+    }
+    return sum / n;
+  });
 }
 
 export function formatPaceValue(minPerKm: number): string {
@@ -143,8 +175,8 @@ export function buildLapPoints(
 // of the session is legible at a glance. Rendered as raw SVG because Recharts'
 // categorical bars are always equal width.
 
-// Shared recharts styling for every chart: muted mono tick labels at 11px (the
-// one size allowed under 12, for SVG ticks only). The family goes through
+// Shared recharts styling for every chart: muted mono tick labels at 12px, the
+// smallest size anywhere in the app. The family goes through
 // `style` because an SVG font-family attribute cannot resolve a CSS variable.
 /** A calendar date as charts and captions print it: "23 Oct". */
 export function shortDayMonth(date: string | Date): string {
@@ -157,7 +189,7 @@ export function shortDayMonth(date: string | Date): string {
 
 export const axisStyle = {
   fill: "var(--text-muted)",
-  fontSize: 11,
+  fontSize: 12,
   style: { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", fontVariantNumeric: "tabular-nums" },
 };
 export const tooltipStyle = {

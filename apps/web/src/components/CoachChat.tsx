@@ -372,7 +372,7 @@ export function CoachChat({ queued = null, onClose, open = true, suggestions }: 
               ? "Everything you have asked your coach"
               : pastDay !== null
                 ? `From ${conversationDay(pastDay, new Date()).replace("Yesterday", "yesterday")}`
-                : "Grounded in your last 12 months of Strava data"}
+                : "Reads your last 12 months"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">

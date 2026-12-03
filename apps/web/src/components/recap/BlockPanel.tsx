@@ -101,7 +101,7 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
       {/* Where the time went, against where it went in the previous six weeks.
           The comparison is the point: a triathlete's imbalance only shows up
           across blocks, never inside one week. */}
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="label">Where the time went</span>
         <span className="meta">
           share of hours · previous block in brackets
@@ -116,7 +116,7 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
           return (
             <div
               key={key}
-              className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[72px_minmax(0,1fr)_auto]"
+              className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-2"
             >
               <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-gray-400">
                 <span className="inline-flex" style={{ color: DISCIPLINE_COLOR[key] }}>
@@ -124,7 +124,9 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
                 </span>
                 {DISCIPLINE_LABEL[key]}
               </span>
-              <div>
+              {/* On a phone the bar takes the full width on its own line,
+                  under the discipline and its share. */}
+              <div className="max-sm:order-3 max-sm:col-span-2">
                 <MeterBar
                   fraction={now.minutes / maxMinutes}
                   color={DISCIPLINE_COLOR[key]}
@@ -136,11 +138,11 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
                     : `${formatDuration(now.minutes)}${key === "strength" ? "" : key === "swim" ? ` · ${formatSwimMetres(now.km * 1000)}` : ` · ${now.km.toFixed(1)} km`} · ${now.sessions} session${now.sessions === 1 ? "" : "s"}`}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-right max-sm:flex max-sm:items-baseline max-sm:gap-2">
                 <div className="font-data text-lg leading-none tabular-nums text-white">
                   {share[key]}%
                 </div>
-                <div className="meta mt-1">
+                <div className="meta sm:mt-1">
                   {was.minutes > 0 || now.minutes > 0
                     ? `(${priorShare[key]}%${drift === 0 ? "" : drift > 0 ? ` ↑${drift}` : ` ↓${Math.abs(drift)}`})`
                     : "—"}
@@ -154,7 +156,7 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
       {insights.length > 0 && (
         <>
           <Rule className="my-6" />
-          <div className="mb-4 flex items-baseline justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="label">What it says</span>
             <span className="meta">
               read from the figures above

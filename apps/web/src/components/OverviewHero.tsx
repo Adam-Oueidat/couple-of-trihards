@@ -188,13 +188,13 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
           </div>
 
           {/* Form value + fitness trend */}
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-gray-700 pt-4">
-            <Readout label="Form · TSB">
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 max-sm:gap-x-5 border-t border-gray-700 pt-4">
+            <Readout label={<>Form<span className="max-sm:hidden"> · TSB</span></>}>
               <span style={{ color: latest ? toneColor : "var(--text-faint)" }}>
                 {latest ? `${tsb > 0 ? "+" : ""}${tsb.toFixed(0)}` : "—"}
               </span>
             </Readout>
-            <Readout label="Fitness · CTL">
+            <Readout label={<>Fitness<span className="max-sm:hidden"> · CTL</span></>}>
               <span className="text-gray-200">
                 {latest ? latest.ctl.toFixed(0) : "—"}
               </span>
@@ -204,7 +204,7 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
                 </span>
               )}
             </Readout>
-            <Readout label="Fatigue · ATL">
+            <Readout label={<>Fatigue<span className="max-sm:hidden"> · ATL</span></>}>
               <span className="text-gray-200">
                 {latest ? latest.atl.toFixed(0) : "—"}
               </span>
@@ -292,7 +292,7 @@ function Readout({
   label,
   children,
 }: {
-  label: string;
+  label: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

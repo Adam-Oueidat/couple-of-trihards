@@ -39,8 +39,11 @@ export function InfoHint({
    *  overflow the card — which clips it, since the card hides overflow. */
   align?: "left" | "right";
 }) {
+  // On a phone the panel is not anchored to the marker (it would run off the
+  // screen from the right-hand column): it spans the positioned box that holds
+  // the readouts, just under the marker's line.
   return (
-    <span className="group relative ml-1 inline-flex align-middle">
+    <span className="group relative ml-1 inline-flex align-middle max-sm:static">
       <span
         tabIndex={0}
         role="note"
@@ -51,7 +54,7 @@ export function InfoHint({
       </span>
       <span
         aria-hidden
-        className={`pointer-events-none absolute top-full z-20 mt-2 w-max max-w-[240px] rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 font-sans text-xs font-normal leading-snug text-gray-300 opacity-0 shadow-lg transition-opacity duration-150 ease-[var(--ease-out)] group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none ${
+        className={`pointer-events-none absolute top-full z-20 mt-2 w-max max-w-[240px] max-sm:inset-x-0 max-sm:top-auto max-sm:mt-7 max-sm:w-auto max-sm:max-w-none rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 font-sans text-xs font-normal leading-snug text-gray-300 opacity-0 shadow-lg transition-opacity duration-150 ease-[var(--ease-out)] group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none ${
           align === "right" ? "right-0" : "left-0"
         }`}
       >

@@ -44,7 +44,7 @@ export function ActivityChip({
         size={12}
         className={`flex-shrink-0 ${DISCIPLINE_INK[discipline]}`}
       />
-      <span className="truncate flex-1">
+      <span className={grid ? "line-clamp-2 min-w-0 flex-1 break-words" : "truncate flex-1"}>
         <span className="font-data">{measure(activity)}</span> {activity.name}
       </span>
       <span aria-hidden className="flex-shrink-0 text-gray-500">

@@ -308,7 +308,7 @@ function WeeklyHoursChart({
         {[0, top / 2, top].map((h) => (
           <g key={h}>
             <line x1={0} x2={CHART_W} y1={y(h)} y2={y(h)} stroke="var(--chart-grid)" strokeWidth={1} strokeDasharray={h === 0 ? undefined : "3 4"} />
-            {h > 0 && <text x={2} y={y(h) - 3} fontSize={11} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">{h}h</text>}
+            {h > 0 && <text x={2} y={y(h) - 3} fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">{h}h</text>}
           </g>
         ))}
         {weeks.map((w, i) => {

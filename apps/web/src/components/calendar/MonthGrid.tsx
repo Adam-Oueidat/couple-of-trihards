@@ -182,7 +182,7 @@ export function MonthGrid({
                           size={12}
                           className={`flex-shrink-0 ${skipped ? "" : DISCIPLINE_GLYPH[s.discipline]}`}
                         />
-                        <span className="truncate flex-1">
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words">
                           {sessionLabel(s)}
                         </span>
                         {skipped && (
@@ -237,7 +237,7 @@ export function MonthGrid({
                           size={12}
                           className={`flex-shrink-0 ${DISCIPLINE_GLYPH[w.discipline]}`}
                         />
-                        <span className="truncate flex-1">
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words">
                           {w.distanceKm
                             ? `${w.distanceKm}km `
                             : w.durationMin

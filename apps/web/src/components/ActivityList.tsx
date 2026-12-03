@@ -3,7 +3,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { StravaActivity } from "@trihards/core";
-import { getDiscipline, activityDay } from "@trihards/core";
+import { getDiscipline, activityDay, formatDuration } from "@trihards/core";
 // Rendered only after a row is clicked, and it carries three recharts charts.
 // No loading placeholder: the modal is already conditional, so there is no
 // layout to shift.
@@ -11,7 +11,8 @@ const ActivityDetailModal = dynamic(
   () => import("./ActivityDetailModal").then((m) => m.ActivityDetailModal),
   { ssr: false },
 );
-import { DisciplineTag } from "./workout/DisciplineTag";
+import { DisciplineTag, DISCIPLINE_INK } from "./workout/DisciplineTag";
+import { DisciplineGlyph } from "./DisciplineGlyph";
 import { ActivityStats } from "./workout/ActivityStats";
 
 interface Props {
@@ -66,7 +67,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
     <div>
       {sortable && (
         <div className="flex items-center justify-end gap-2 mb-3">
-          <span className="meta">Sort by</span>
+          <span className="meta whitespace-nowrap max-sm:sr-only">Sort by</span>
           <div className="flex h-8 gap-0.5 rounded-lg border border-gray-700 bg-gray-900 p-0.5">
             {SORT_OPTIONS.map((opt) => (
               <button
@@ -99,6 +100,9 @@ export function ActivityList({ activities, sortable = false }: Props) {
       <div className="space-y-2">
         {sorted.map((act) => {
         const discipline = getDiscipline(act);
+        // On a phone the row has one figure column. Where that is the distance,
+        // the time rides along on the date line so it is not lost.
+        const timeOnDateLine = act.distance > 0 && discipline !== "strength";
         return (
           <button
             type="button"
@@ -106,14 +110,26 @@ export function ActivityList({ activities, sortable = false }: Props) {
             onClick={() => setSelected(act)}
             className="w-full text-left flex items-center gap-3 sm:gap-4 p-3 rounded-lg border border-gray-700 bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
-            {/* Fixed width so names start on one line down the list. */}
-            <span className="flex w-[92px] flex-shrink-0">
+            {/* Fixed width so names start on one line down the list. A phone
+                has no room for the tag's word, so the glyph stands alone and
+                the name gets the space (and a second line if it needs one). */}
+            <span className="hidden w-[92px] flex-shrink-0 sm:flex">
               <DisciplineTag discipline={discipline} />
             </span>
+            <DisciplineGlyph
+              discipline={discipline}
+              size={16}
+              className={`flex-shrink-0 sm:hidden ${DISCIPLINE_INK[discipline] ?? DISCIPLINE_INK.other}`}
+            />
 
             <div className="flex-1 min-w-0">
-              <p className="text-white font-medium text-sm truncate">{act.name}</p>
-              <p className="meta">{formatDate(act.start_date_local)}</p>
+              <p className="line-clamp-2 text-sm font-medium text-white sm:line-clamp-1">{act.name}</p>
+              <p className="meta">
+                {formatDate(act.start_date_local)}
+                {timeOnDateLine && (
+                  <span className="sm:hidden"> · {formatDuration(act.moving_time / 60)}</span>
+                )}
+              </p>
             </div>
 
             <ActivityStats activity={act} variant="columns" />
