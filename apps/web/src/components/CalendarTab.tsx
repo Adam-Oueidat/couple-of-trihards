@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { StravaActivity } from "@trihards/core";
 import { getDiscipline } from "@trihards/core";
 import {
@@ -25,6 +26,12 @@ import {
 } from "./calendar/EditSessionModal";
 import { MonthGrid, type DragPayload } from "./calendar/MonthGrid";
 import { MobileAgenda } from "./calendar/MobileAgenda";
+
+// Opened from an unplanned-activity chip; carries recharts, so it loads on click.
+const ActivityDetailModal = dynamic(
+  () => import("./ActivityDetailModal").then((m) => m.ActivityDetailModal),
+  { ssr: false },
+);
 
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
@@ -101,6 +108,7 @@ export function CalendarTab({ activities, plan, edits }: Props) {
   const [editSessionForm, setEditSessionForm] = useState<EditSessionFormState | null>(null);
   const [editSessionSaving, setEditSessionSaving] = useState(false);
   const [editSessionError, setEditSessionError] = useState<string | null>(null);
+  const [openActivity, setOpenActivity] = useState<StravaActivity | null>(null);
 
   // Close any open modal on Escape.
   useEffect(() => {
@@ -144,11 +152,35 @@ export function CalendarTab({ activities, plan, edits }: Props) {
   }
 
   const doneByDate = new Map<string, Set<string>>();
+  const activitiesByDate = new Map<string, StravaActivity[]>();
   for (const act of activities) {
     const day = act.start_date_local.split("T")[0];
     const set = doneByDate.get(day) ?? new Set();
     set.add(getDiscipline(act));
     doneByDate.set(day, set);
+    const list = activitiesByDate.get(day) ?? [];
+    list.push(act);
+    activitiesByDate.set(day, list);
+  }
+
+  // Activities nothing on the calendar accounts for. Each planned session or
+  // custom workout of a sport "claims" one recorded activity of that sport on
+  // its day; whatever is left over was training the plan never asked for, and
+  // gets a chip of its own instead of vanishing.
+  const unplannedByDate = new Map<string, StravaActivity[]>();
+  for (const [day, acts] of activitiesByDate) {
+    const slots = new Map<string, number>();
+    const claim = (discipline: string) => slots.set(discipline, (slots.get(discipline) ?? 0) + 1);
+    for (const s of planByDate.get(day) ?? []) if (!s.skipped) claim(s.discipline);
+    for (const w of workoutsByDate.get(day) ?? []) claim(w.discipline);
+    const extra: StravaActivity[] = [];
+    for (const act of acts.toSorted((a, b) => a.start_date_local.localeCompare(b.start_date_local))) {
+      const d = getDiscipline(act);
+      const left = slots.get(d) ?? 0;
+      if (left > 0) slots.set(d, left - 1);
+      else extra.push(act);
+    }
+    if (extra.length > 0) unplannedByDate.set(day, extra);
   }
 
   // Mobile agenda source: the viewed month's days that are worth listing —
@@ -166,10 +198,15 @@ export function CalendarTab({ activities, plan, edits }: Props) {
         sessions: planByDate.get(dateStr) ?? [],
         custom: workoutsByDate.get(dateStr) ?? [],
         done: doneByDate.get(dateStr),
+        unplanned: unplannedByDate.get(dateStr) ?? [],
       };
     })
     .filter(
-      (d) => d.sessions.length > 0 || d.custom.length > 0 || d.dateStr === today
+      (d) =>
+        d.sessions.length > 0 ||
+        d.custom.length > 0 ||
+        d.unplanned.length > 0 ||
+        d.dateStr === today
     );
 
   // Seed date for the mobile "add workout" button: today when it falls in the
@@ -573,6 +610,8 @@ export function CalendarTab({ activities, plan, edits }: Props) {
         planByDate={planByDate}
         workoutsByDate={workoutsByDate}
         doneByDate={doneByDate}
+        unplannedByDate={unplannedByDate}
+        openActivity={setOpenActivity}
         dragOverDate={dragOverDate}
         draggingId={draggingId}
         onDragStart={onDragStart}
@@ -598,6 +637,7 @@ export function CalendarTab({ activities, plan, edits }: Props) {
         agendaDays={agendaDays}
         today={today}
         agendaDefaultDate={agendaDefaultDate}
+        openActivity={setOpenActivity}
         setForm={setForm}
         openSessionEditor={openSessionEditor}
         openWorkoutEditor={openWorkoutEditor}
@@ -608,15 +648,21 @@ export function CalendarTab({ activities, plan, edits }: Props) {
       <p className="text-gray-600 text-xs mt-3 hidden sm:block">
         Drag any session to a different day to reschedule. Moved sessions get an
         orange ring; hover and click ↺ to reset to the original plan date. Click a
-        session to skip it with a reason — it stays here, marked skipped. The
-        coach sees every move and every skip so it can adapt advice.
+        session to skip it with a reason — it stays here, marked skipped. Training
+        the plan didn’t ask for shows as a ✓ chip; click it to open the activity.
+        The coach sees every move and every skip so it can adapt advice.
       </p>
       <p className="text-gray-600 text-xs mt-3 sm:hidden">
         Tap a session to edit it or move it to another day. Moved sessions get an
         orange ring; tap ↺ to reset to the original plan date. You can also mark a
-        session skipped with a reason. The coach sees every move and every skip
-        so it can adapt advice.
+        session skipped with a reason. Training the plan didn’t ask for shows as
+        a ✓ chip; tap it to open the activity. The coach sees every move and every
+        skip so it can adapt advice.
       </p>
+
+      {openActivity && (
+        <ActivityDetailModal activity={openActivity} onClose={() => setOpenActivity(null)} />
+      )}
 
       {form && (
         <AddWorkoutModal

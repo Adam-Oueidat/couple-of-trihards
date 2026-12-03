@@ -131,7 +131,7 @@ export function MisdatedReview({ candidates, edits }: Props) {
             type="button"
             onClick={() => accept(candidate)}
             disabled={busy}
-            className="cursor-pointer rounded-[10px] border border-green-500/40 bg-green-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-green-300 transition-colors hover:border-green-500/70 hover:bg-green-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="cursor-pointer rounded-[10px] border border-green-500/40 bg-green-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-green-400 transition-colors hover:border-green-500/70 hover:bg-green-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {busy ? "Moving…" : "That was it"}
           </button>

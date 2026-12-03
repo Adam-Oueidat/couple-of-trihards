@@ -234,7 +234,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
             <div
               className={`max-w-[80%] rounded-[14px] px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
                 m.role === "user"
-                  ? "bg-orange-500 text-[var(--accent-fg)]"
+                  ? "bg-orange-500 text-accent-fg"
                   : "bg-gray-800 text-gray-200 border border-gray-700"
               }`}
             >
@@ -252,7 +252,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
       </div>
 
       {error && (
-        <p className="px-5 py-2 text-red-400 text-xs bg-red-950/40 border-t border-red-900">
+        <p className="px-5 py-2 text-red-400 text-xs bg-red-500/10 border-t border-red-500/30">
           {error}
         </p>
       )}
@@ -274,7 +274,7 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="px-5 py-2.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-[var(--accent-fg)] text-sm font-semibold rounded-[10px] transition-colors cursor-pointer"
+          className="px-5 py-2.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold rounded-[10px] transition-colors cursor-pointer"
         >
           Send
         </button>

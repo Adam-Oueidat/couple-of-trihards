@@ -135,7 +135,7 @@ export function GoalsCard({ compact = false }: { compact?: boolean } = {}) {
         <button
           type="submit"
           disabled={saving || !input.trim()}
-          className="px-4 py-2 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+          className="px-4 py-2 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold rounded-lg transition-colors cursor-pointer"
         >
           Add
         </button>

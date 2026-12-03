@@ -20,7 +20,7 @@ export function AnalysisPanel({ analysis, analyzing, ready, onRun }: Props) {
           type="button"
           onClick={onRun}
           disabled={!ready}
-          className="w-full py-2.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+          className="w-full py-2.5 bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold rounded-lg transition-colors cursor-pointer"
         >
           Coach Analysis
         </button>

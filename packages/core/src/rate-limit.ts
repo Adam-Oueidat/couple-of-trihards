@@ -1,5 +1,8 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
+import { createLogger } from "./logger";
+
+const log = createLogger("rate-limit");
 
 export interface RateLimitResult {
   success: boolean;
@@ -37,14 +40,30 @@ function makeUpstashLimiter(prefix: string, tokens: number, window: Window): Lim
   };
 }
 
+// How often the in-memory limiter sweeps buckets whose every hit has aged out.
+// Without the sweep, every identifier ever seen (one per client IP for the anon
+// limiter) kept a Map entry for the life of the process.
+const SWEEP_EVERY_CALLS = 1000;
+
 export function makeInMemoryLimiter(tokens: number, windowMs: number): Limiter {
   const buckets = new Map<string, number[]>();
+  let calls = 0;
+  function sweep(now: number): void {
+    for (const [id, hits] of buckets) {
+      // Hits are appended in time order, so the newest is last.
+      if (hits.length === 0 || now - hits[hits.length - 1] >= windowMs) {
+        buckets.delete(id);
+      }
+    }
+  }
   return {
     async limit(id) {
       const now = Date.now();
+      if (++calls % SWEEP_EVERY_CALLS === 0) sweep(now);
       const prev = buckets.get(id) ?? [];
       const live = prev.filter((t) => now - t < windowMs);
       if (live.length >= tokens) {
+        buckets.set(id, live);
         return {
           success: false,
           reset: live[0] + windowMs,
@@ -64,6 +83,29 @@ export function makeInMemoryLimiter(tokens: number, windowMs: number): Limiter {
   };
 }
 
+let warnedInMemoryInProduction = false;
+
+/**
+ * Loud, once per process: production without Upstash falls back to per-process
+ * counters, so every replica (and every restart) grants its own full budget.
+ * Deliberately a warning and not a throw — refusing to start would take the
+ * whole site down over a degraded rate limit.
+ */
+function warnInMemoryInProduction(): void {
+  if (warnedInMemoryInProduction || process.env.NODE_ENV !== "production") return;
+  warnedInMemoryInProduction = true;
+  log.error(
+    "WARNING: UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set in production. " +
+      "Falling back to an in-memory limiter: limits are per process and reset on restart, " +
+      "so they are NOT enforced across replicas. Set the Upstash env vars.",
+  );
+}
+
+/** Test hook: lets a test observe the one-time warning again. */
+export function resetRateLimitWarningForTests(): void {
+  warnedInMemoryInProduction = false;
+}
+
 function makeLimiter(
   prefix: string,
   tokens: number,
@@ -73,13 +115,17 @@ function makeLimiter(
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
     return makeUpstashLimiter(prefix, tokens, upstashWindow);
   }
+  warnInMemoryInProduction();
   return makeInMemoryLimiter(tokens, windowMs);
 }
+
+export { makeLimiter as makeLimiterForTests };
 
 let _chat: Limiter | null = null;
 let _analyze: Limiter | null = null;
 let _default: Limiter | null = null;
 let _anon: Limiter | null = null;
+let _sync: Limiter | null = null;
 
 export function chatLimiter(): Limiter {
   return (_chat ??= makeLimiter("rl:chat", 20, 60 * 60 * 1000, "1 h"));
@@ -95,4 +141,13 @@ export function defaultLimiter(): Limiter {
 
 export function anonLimiter(): Limiter {
   return (_anon ??= makeLimiter("rl:anon", 10, 60 * 1000, "1 m"));
+}
+
+/**
+ * The dashboard's manual Sync: each call is a multi-page Strava walk against a
+ * 100-reads/15-min budget shared by the whole app, so it gets its own tight
+ * per-user budget rather than the generous default one.
+ */
+export function syncLimiter(): Limiter {
+  return (_sync ??= makeLimiter("rl:sync", 10, 15 * 60 * 1000, "15 m"));
 }

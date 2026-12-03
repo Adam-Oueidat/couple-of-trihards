@@ -1,8 +1,8 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { getDb, planAdjustments, planDrafts, type PlanAdjustmentRow, type PlanDraftRow } from "@trihards/db";
+import { getDb, planAdjustments, planDrafts, type PlanAdjustmentRow } from "@trihards/db";
 import { MAX_DRAFT_REVISIONS, type PlanRequest, type StravaActivity } from "@trihards/core";
 import { getRecentAnalyses } from "./analyses";
-import { formatNotes, getNotes } from "./brain-notes";
+import { formatNotes, getNotes, MAX_PROMPT_NOTES, type AthleteNote } from "./brain-notes";
 import { clip, getCoachingMemory } from "./coach-memory";
 import { daysBetween, localDateOf } from "./coach-dates";
 
@@ -120,6 +120,30 @@ export function formatPlanWork(
   return lines.length ? lines.join("\n") : null;
 }
 
+/**
+ * The feedback along a draft's chain of versions, oldest first, starting at
+ * `fromId` and walking back through parents. One query for the athlete's drafts
+ * (ids, parents and feedback only), walked in memory, and scoped to them, so
+ * a parent id can never lead into another athlete's drafts.
+ */
+export async function feedbackChain(userId: string, fromId: string | null): Promise<string[]> {
+  if (!fromId) return [];
+  const rows = await getDb()
+    .select({ id: planDrafts.id, parentId: planDrafts.parentId, feedback: planDrafts.feedback })
+    .from(planDrafts)
+    .where(eq(planDrafts.userId, userId));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out: string[] = [];
+  let id: string | null = fromId;
+  for (let i = 0; id && i <= MAX_DRAFT_REVISIONS; i++) {
+    const row = byId.get(id);
+    if (!row) break;
+    if (row.feedback) out.unshift(row.feedback);
+    id = row.parentId;
+  }
+  return out;
+}
+
 async function getWrittenPlan(userId: string, activities: StravaActivity[]): Promise<WrittenPlanMemory | null> {
   const db = getDb();
   const [saved] = await db
@@ -134,16 +158,7 @@ async function getWrittenPlan(userId: string, activities: StravaActivity[]): Pro
 
   // A revision is a row pointing at the version it changed; walk back to the
   // first draft to collect everything the athlete asked for along the way.
-  const feedback: string[] = [];
-  let row: PlanDraftRow | undefined = saved;
-  for (let i = 0; row && i <= MAX_DRAFT_REVISIONS; i++) {
-    if (row.feedback) feedback.unshift(row.feedback);
-    if (!row.parentId) break;
-    [row] = await db
-      .select()
-      .from(planDrafts)
-      .where(and(eq(planDrafts.userId, userId), eq(planDrafts.id, row.parentId)));
-  }
+  const feedback = await feedbackChain(userId, saved.id);
   return {
     name: result.plan.name,
     savedOn: localDateOf(saved.updatedAt, activities),
@@ -184,6 +199,15 @@ async function recallAnalyses(userId: string, activities: StravaActivity[]): Pro
     .join("\n\n");
 }
 
+// The newest notes, bounded; when some are left out the prompt says how many,
+// so the coach knows the list is not everything (the learner is asked to merge
+// them back under the bound, see brain-notes).
+function formatStandingNotes(notes: AthleteNote[], today: string): string | null {
+  const body = formatNotes(notes.slice(0, MAX_PROMPT_NOTES), today);
+  const left = notes.length - MAX_PROMPT_NOTES;
+  return body && left > 0 ? `${body}\n(${left} older note${left === 1 ? "" : "s"} not shown.)` : body;
+}
+
 // Everything the coach remembers about this athlete, as one prompt section.
 // Always returns a section: an empty memory says so, rather than leaving the
 // model to wonder whether the memory was simply not included.
@@ -204,7 +228,7 @@ export async function recall(
   const sections = [
     [
       "Standing notes (what the athlete has told you that holds until they say otherwise)",
-      formatNotes(notes, today),
+      formatStandingNotes(notes, today),
     ],
     [
       'Earlier coaching context (your own earlier chats with this athlete — history, not "now"; what was settled in them still stands)',

@@ -1,6 +1,12 @@
-import { and, eq } from "drizzle-orm";
-import { getDb, planOverrides } from "@trihards/db";
-import { SESSION_TYPES, type SessionType } from "@trihards/core";
+import { and, desc, eq } from "drizzle-orm";
+import { getDb, planOverrides, trainingPlans, type Db } from "@trihards/db";
+import type { BatchItem } from "drizzle-orm/batch";
+import {
+  buildTrainingPlan,
+  parseRawTrainingPlan,
+  SESSION_TYPES,
+  type SessionType,
+} from "@trihards/core";
 import type { PlanOverride, PlanOverrideMap } from "@trihards/core";
 import { getActiveTrainingPlan } from "./training-plans";
 
@@ -86,14 +92,67 @@ export function validateOverrideInput(input: unknown): OverrideInput {
   };
 }
 
-export async function getOverrides(userId: string): Promise<PlanOverrideMap> {
+/** Session id -> the training_plans row it comes from, for the athlete's current schedule. */
+export type SessionPlanMap = Map<string, string>;
+
+/**
+ * Which plan each session on the athlete's schedule belongs to.
+ *
+ * The schedule is the newest plan plus, when one was still running, the older
+ * plan's sessions before the new start (see getActiveTrainingPlan). So: the
+ * newest plan's sessions are its own, and the plan before it owns the ones
+ * dated before the new start. Whether that older plan really overlapped only
+ * decides whether its sessions are shown; when they are not, no override can
+ * reach them anyway, so it is not re-checked here.
+ */
+export async function sessionPlanIds(userId: string): Promise<SessionPlanMap> {
   const db = getDb();
   const rows = await db
     .select()
-    .from(planOverrides)
-    .where(eq(planOverrides.userId, userId));
+    .from(trainingPlans)
+    .where(eq(trainingPlans.userId, userId))
+    .orderBy(desc(trainingPlans.createdAt), desc(trainingPlans.id))
+    .limit(2);
+  const map: SessionPlanMap = new Map();
+  const [latest, before] = rows;
+  const sessionsOf = (row: (typeof rows)[number]) => {
+    try {
+      return buildTrainingPlan(parseRawTrainingPlan(row)).sessions;
+    } catch {
+      return []; // An unreadable plan has no sessions on the schedule either.
+    }
+  };
+  if (latest) for (const s of sessionsOf(latest)) map.set(s.id, latest.id);
+  if (latest && before) {
+    for (const s of sessionsOf(before)) {
+      if (s.date < latest.startDate && !map.has(s.id)) map.set(s.id, before.id);
+    }
+  }
+  return map;
+}
+
+/**
+ * The athlete's overrides that apply to their current schedule.
+ *
+ * Session ids are slugs of (date, name), so a newly uploaded plan can contain
+ * a session whose id an override on an older plan already holds. An override
+ * written for one plan (plan_id set) applies only to that plan's session;
+ * rows from before plan_id existed (null) keep matching by id alone.
+ *
+ * Pass `sessionPlans` when the caller already has it; otherwise it is read.
+ */
+export async function getOverrides(
+  userId: string,
+  sessionPlans?: SessionPlanMap,
+): Promise<PlanOverrideMap> {
+  const db = getDb();
+  const [rows, plans] = await Promise.all([
+    db.select().from(planOverrides).where(eq(planOverrides.userId, userId)),
+    sessionPlans ?? sessionPlanIds(userId),
+  ]);
   const map: PlanOverrideMap = {};
   for (const row of rows) {
+    if (row.planId !== null && plans.get(row.sessionId) !== row.planId) continue;
     map[row.sessionId] = {
       sessionId: row.sessionId,
       originalDate: row.originalDate,
@@ -112,70 +171,84 @@ export async function getOverrides(userId: string): Promise<PlanOverrideMap> {
   return map;
 }
 
-export async function setOverride(
-  userId: string,
-  input: OverrideInput,
-): Promise<PlanOverride | null> {
-  const db = getDb();
-  const hidden = input.hidden ?? false;
-  const skipped = input.skipped ?? false;
-
-  // A row that records nothing is dropped entirely. "Nothing" means the date is
-  // back where the plan put it, the session isn't hidden or skipped, AND no
-  // base field is edited — without that last clause, renaming a session without
-  // also moving it would delete the row that holds the rename. Un-skipping is
-  // therefore the same call with `skipped: false`, which falls through here and
-  // clears the row when nothing else is recorded on it.
+/**
+ * Write (or clear) one session's override. The row records the plan the
+ * session belongs to, so it never applies to a later plan's session that
+ * happens to share the id. `planId` defaults to the plan that owns the
+ * session on the athlete's current schedule.
+ */
+/** True when a write would record nothing: the row is deleted instead. */
+function recordsNothing(input: OverrideInput): boolean {
+  // "Nothing" means the date is back where the plan put it, the session isn't
+  // hidden or skipped, AND no base field is edited — without that last clause,
+  // renaming a session without also moving it would delete the row that holds
+  // the rename. Un-skipping is therefore the same call with `skipped: false`,
+  // which clears the row when nothing else is recorded on it.
   const editsBaseFields =
     input.name !== undefined ||
     input.type !== undefined ||
     input.km !== undefined ||
     input.durationMin !== undefined;
-  if (input.newDate === input.originalDate && !hidden && !skipped && !editsBaseFields) {
-    await db
+  return input.newDate === input.originalDate && !input.hidden && !input.skipped && !editsBaseFields;
+}
+
+/**
+ * The one statement that records an override: a delete when it records
+ * nothing, otherwise an upsert stamped with the plan that owns the session.
+ * Exported so a caller can put it in a `db.batch` (see suggestions.ts) without
+ * keeping its own copy of the row shape.
+ */
+export function overrideWrite(
+  db: Db,
+  userId: string,
+  input: OverrideInput,
+  planId: string | null,
+  movedAt: number = Math.floor(Date.now() / 1000),
+): BatchItem<"sqlite"> {
+  if (recordsNothing(input)) {
+    return db
       .delete(planOverrides)
-      .where(
-        and(eq(planOverrides.userId, userId), eq(planOverrides.sessionId, input.sessionId)),
-      );
+      .where(and(eq(planOverrides.userId, userId), eq(planOverrides.sessionId, input.sessionId)));
+  }
+  const skipped = input.skipped ?? false;
+  const fields = {
+    originalDate: input.originalDate,
+    newDate: input.newDate,
+    movedAt,
+    reason: input.reason,
+    hidden: input.hidden ?? false,
+    skipped,
+    // Dropped along with the skip, so an un-skip cannot leave a stale reason
+    // behind for the next skip to inherit.
+    skipReason: skipped ? (input.skipReason ?? null) : null,
+    name: input.name ?? null,
+    type: input.type ?? null,
+    km: input.km ?? null,
+    durationMin: input.durationMin ?? null,
+    planId,
+  };
+  return db
+    .insert(planOverrides)
+    .values({ userId, sessionId: input.sessionId, ...fields })
+    .onConflictDoUpdate({ target: [planOverrides.userId, planOverrides.sessionId], set: fields });
+}
+
+export async function setOverride(
+  userId: string,
+  input: OverrideInput,
+  planId?: string | null,
+): Promise<PlanOverride | null> {
+  const db = getDb();
+  if (recordsNothing(input)) {
+    await overrideWrite(db, userId, input, null);
     return null;
   }
-
+  const hidden = input.hidden ?? false;
+  const skipped = input.skipped ?? false;
+  const owner =
+    planId !== undefined ? planId : ((await sessionPlanIds(userId)).get(input.sessionId) ?? null);
   const movedAt = Math.floor(Date.now() / 1000);
-  await db
-    .insert(planOverrides)
-    .values({
-      userId,
-      sessionId: input.sessionId,
-      originalDate: input.originalDate,
-      newDate: input.newDate,
-      movedAt,
-      reason: input.reason,
-      hidden,
-      skipped,
-      // Dropped along with the skip, so an un-skip cannot leave a stale reason
-      // behind for the next skip to inherit.
-      skipReason: skipped ? (input.skipReason ?? null) : null,
-      name: input.name ?? null,
-      type: input.type ?? null,
-      km: input.km ?? null,
-      durationMin: input.durationMin ?? null,
-    })
-    .onConflictDoUpdate({
-      target: [planOverrides.userId, planOverrides.sessionId],
-      set: {
-        originalDate: input.originalDate,
-        newDate: input.newDate,
-        movedAt,
-        reason: input.reason,
-        hidden,
-        skipped,
-        skipReason: skipped ? (input.skipReason ?? null) : null,
-        name: input.name ?? null,
-        type: input.type ?? null,
-        km: input.km ?? null,
-        durationMin: input.durationMin ?? null,
-      },
-    });
+  await overrideWrite(db, userId, input, owner, movedAt);
 
   return {
     sessionId: input.sessionId,

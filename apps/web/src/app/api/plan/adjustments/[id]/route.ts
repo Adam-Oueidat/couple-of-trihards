@@ -9,6 +9,7 @@ import {
   undoAdjustment,
 } from "@/lib/plan-adjustments";
 import { getActiveTrainingPlan } from "@/lib/training-plans";
+import { UserFacingError, userMessage } from "@/lib/user-facing-error";
 
 /**
  * POST /api/plan/adjustments/:id { action: "apply" | "discard" | "undo" | "dismiss" }.
@@ -29,7 +30,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     else if (action === "dismiss") await dismissAdjustment(auth.userId, id);
     else return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Something went wrong" }, { status: 409 });
+    // Only messages written for the athlete reach the page; anything else is logged.
+    return NextResponse.json(
+      { error: userMessage(err, "Something went wrong. Try again.", { adjustmentId: id, action }) },
+      { status: err instanceof UserFacingError ? 409 : 500 },
+    );
   }
   if (action === "apply" || action === "undo") {
     const active = await getActiveTrainingPlan(auth.userId);

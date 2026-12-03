@@ -12,6 +12,8 @@ const ActivityDetailModal = dynamic(
   { ssr: false },
 );
 import { DisciplineGlyph } from "./DisciplineGlyph";
+import { formatActivityDistance } from "./distance";
+import { DISCIPLINE_STRIPE } from "./discipline-pill";
 
 interface Props {
   activities: StravaActivity[];
@@ -36,40 +38,30 @@ const DISCIPLINE_CONFIG = {
   run: {
     label: "Run",
     color: "text-green-400",
-    bg: "bg-green-950/50 border-green-900",
     badge: "bg-green-500/15 text-green-400 border-green-500/30",
   },
   ride: {
     label: "Ride",
     color: "text-blue-400",
-    bg: "bg-blue-950/50 border-blue-900",
     badge: "bg-blue-500/15 text-blue-400 border-blue-500/30",
   },
   swim: {
     label: "Swim",
     color: "text-cyan-400",
-    bg: "bg-cyan-950/50 border-cyan-900",
     badge: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
   },
   strength: {
     label: "Strength",
     color: "text-purple-400",
-    bg: "bg-purple-500/5 border-purple-500/25",
     badge: "bg-purple-500/15 text-purple-400 border-purple-500/30",
   },
   other: {
     label: "Other",
     color: "text-gray-400",
-    bg: "bg-gray-800/50 border-gray-700",
     badge: "bg-gray-500/15 text-gray-400 border-gray-500/30",
   },
 };
 
-function formatDistance(activity: StravaActivity): string {
-  const d = getDiscipline(activity);
-  if (d === "swim") return `${activity.distance.toFixed(0)} m`;
-  return `${(activity.distance / 1000).toFixed(2)} km`;
-}
 
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
@@ -111,9 +103,9 @@ export function ActivityList({ activities, sortable = false }: Props) {
                 type="button"
                 key={opt.key}
                 onClick={() => setSortKey(opt.key)}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-500 ${
                   sortKey === opt.key
-                    ? "bg-orange-500 text-white"
+                    ? "bg-orange-500 text-accent-fg"
                     : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -125,7 +117,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
             type="button"
             onClick={() => setDescending((d) => !d)}
             title={descending ? "Descending" : "Ascending"}
-            className="px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-xs font-medium transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
             {descending ? "↓" : "↑"}
           </button>
@@ -141,7 +133,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
             type="button"
             key={act.id}
             onClick={() => setSelected(act)}
-            className={`w-full text-left flex items-center gap-4 p-3 rounded-lg border ${cfg.bg} cursor-pointer hover:brightness-125 transition-[filter]`}
+            className={`w-full text-left flex items-center gap-3 sm:gap-4 p-3 pl-3.5 rounded-lg border border-gray-700 border-l-[3px] ${DISCIPLINE_STRIPE[discipline]} bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500`}
           >
             <span
               className={`flex-shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border ${cfg.badge}`}
@@ -159,7 +151,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
               <div className="text-right">
                 {/* Strength has no distance: its headline figure is time. */}
                 <p className={`font-bold ${cfg.color}`}>
-                  {discipline === "strength" ? formatDuration(act.moving_time / 60) : formatDistance(act)}
+                  {discipline === "strength" ? formatDuration(act.moving_time / 60) : formatActivityDistance(act, 2)}
                 </p>
                 <p className="text-gray-500 text-xs">{discipline === "strength" ? "time" : "distance"}</p>
               </div>

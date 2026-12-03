@@ -1,5 +1,6 @@
 import { StravaActivity } from "./types/strava";
 import {
+  estimateSessionMinutes,
   matchSessions,
   type CustomWorkoutInput,
   type PlanOverrideMap,
@@ -92,16 +93,9 @@ export function expectedSessionTss(
   durationMin?: number | null,
 ): number {
   const discipline = disciplineOf(s);
-  const minutes =
-    durationMin ??
-    s.durationMin ??
-    (s.km > 0
-      ? discipline === "swim"
-        ? s.km * 25
-        : discipline === "ride"
-          ? s.km * 2.4
-          : s.km * 6
-      : 45);
+  // The calendar's own duration first (0 is "not given"), then the plan's
+  // estimate, so the planned minutes and the projected load never disagree.
+  const minutes = durationMin || estimateSessionMinutes({ ...s, discipline });
 
   // A long run is hard because of its minutes, which the duration already
   // counts; intensity sessions pack more load into each minute.

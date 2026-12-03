@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
-import { createLogger, SEED_PLAN, parseRawTrainingPlan } from "@trihards/core";
+import { createLogger, parseRawTrainingPlan } from "@trihards/core";
+import { SEED_PLAN } from "@trihards/core/seed-plan";
 import { makeDb } from "../src/client";
 import { trainingPlans, users } from "../src/schema";
 

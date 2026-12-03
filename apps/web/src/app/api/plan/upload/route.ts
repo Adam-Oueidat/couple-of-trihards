@@ -16,6 +16,19 @@ import {
 
 const log = createLogger("api:plan-upload");
 
+// Multipart framing (boundaries, part headers, the file name) on top of the
+// file itself. Generous: it only has to stop a body that is clearly too big.
+const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+
+function tooLarge() {
+  return NextResponse.json(
+    {
+      error: `Plan documents must be ${Math.round(MAX_PLAN_UPLOAD_BYTES / (1024 * 1024))} MB or smaller.`,
+    },
+    { status: 413 },
+  );
+}
+
 // Reading a plan document is a model call over a whole PDF, so it can outlast
 // the default serverless budget.
 export const maxDuration = 300;
@@ -30,6 +43,14 @@ export async function POST(request: NextRequest) {
   // per-hour budget with activity analysis rather than the cheap default one.
   const limited = await withLimit(analyzeLimiter(), userId);
   if (limited) return limited;
+
+  // request.formData() buffers the whole body, so the only check that runs
+  // before an oversized upload is held in memory is the declared length.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_PLAN_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES) {
+    log.warn("plan upload rejected by content-length", { userId, bytes: declared });
+    return tooLarge();
+  }
 
   let form: FormData;
   try {
@@ -46,16 +67,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No file was uploaded." }, { status: 400 });
   }
 
-  // Check the declared size before reading the body into memory, so an
-  // oversized upload is rejected without being buffered first.
-  if (file.size > MAX_PLAN_UPLOAD_BYTES) {
-    return NextResponse.json(
-      {
-        error: `Plan documents must be ${Math.round(MAX_PLAN_UPLOAD_BYTES / (1024 * 1024))} MB or smaller.`,
-      },
-      { status: 413 },
-    );
-  }
+  // The parsed file's exact size. By now the body has been buffered (the
+  // Content-Length check above is what guards memory); this catches a request
+  // with no or a lying Content-Length before the file reaches the model.
+  if (file.size > MAX_PLAN_UPLOAD_BYTES) return tooLarge();
 
   const mediaType = resolvePlanMediaType(file.type, file.name);
   if (!mediaType) {

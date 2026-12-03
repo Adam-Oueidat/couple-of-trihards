@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getDiscipline, SEED_PLAN, type StravaActivity } from "../src";
+import { getDiscipline, type StravaActivity } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 describe("@trihards/core smoke", () => {
   it("classifies disciplines", () => {

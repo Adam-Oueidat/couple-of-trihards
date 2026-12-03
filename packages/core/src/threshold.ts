@@ -1,6 +1,7 @@
 import { StravaActivity } from "./types/strava";
 import { getDiscipline } from "./training";
-import { shiftDays, type ZoneModel } from "./quality";
+import { type ZoneModel } from "./quality";
+import { shiftDays } from "./dates";
 import type { QualityProfile } from "./quality-recap";
 import { scheduledSessions, type ScheduleInput } from "./schedule";
 
@@ -54,8 +55,26 @@ const RACE_MAX_SEC = 2 * 3600;
 const STEADY_MIN_SEC = 20 * 60;
 const STEADY_MAX_SEC = 70 * 60;
 
-/** Pace (s/km) sustainable for an hour, from one effort's distance and time. */
+/**
+ * Below this an activity's distance says nothing about pace: a GPS that never
+ * locked, a treadmill run logged with no distance, a run stopped at the gate.
+ * Dividing by it is how a 0 m "run" became a threshold of Infinity s/km.
+ */
+const MIN_EVIDENCE_METERS = 1000;
+
+/** Whether an activity's distance and time can be read as a pace at all. */
+function hasUsablePace(a: StravaActivity): boolean {
+  // A manual entry is typed in, not recorded: its distance and time are the
+  // athlete's estimate, not evidence.
+  return !a.manual && a.distance >= MIN_EVIDENCE_METERS && a.moving_time > 0;
+}
+
+/**
+ * Pace (s/km) sustainable for an hour, from one effort's distance and time.
+ * NaN when there is no distance or time to read, never Infinity.
+ */
 export function thresholdPaceFrom(distanceM: number, seconds: number): number {
+  if (!(distanceM > 0) || !(seconds > 0)) return Number.NaN;
   const speed = distanceM / seconds;
   const hourSpeed = speed * Math.pow(THRESHOLD_SEC / seconds, -(RIEGEL - 1) / RIEGEL);
   return Math.round(1000 / hourSpeed);
@@ -73,7 +92,11 @@ export interface ThresholdInput extends ScheduleInput {
 export function estimateRunThreshold(input: ThresholdInput): RunThreshold | null {
   const from = shiftDays(input.today, -THRESHOLD_EVIDENCE_DAYS);
   const runs = input.activities.filter(
-    (a) => getDiscipline(a) === "run" && dayOf(a) >= from && dayOf(a) <= input.today,
+    (a) =>
+      getDiscipline(a) === "run" &&
+      hasUsablePace(a) &&
+      dayOf(a) >= from &&
+      dayOf(a) <= input.today,
   );
 
   // Race days, from the plan: a completed session of type race or time trial.

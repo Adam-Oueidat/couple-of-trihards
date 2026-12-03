@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { WeeklyVolume, type Discipline } from "@trihards/core";
 import { DisciplineGlyph } from "./DisciplineGlyph";
+import { formatSwimMetres } from "./distance";
 
 interface Props {
   data: WeeklyVolume[];
@@ -80,7 +81,7 @@ function CustomTooltip({
   const distances: Record<string, string> = {
     Run: `${datum.runKm.toFixed(1)} km`,
     Ride: `${datum.rideKm.toFixed(1)} km`,
-    Swim: `${(datum.swimM / 1000).toFixed(1)} km`,
+    Swim: formatSwimMetres(datum.swimM),
   };
   const total = payload.reduce((sum, p) => sum + p.value, 0);
   return (

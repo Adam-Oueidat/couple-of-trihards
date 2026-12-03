@@ -268,7 +268,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
               disabled={adding !== null || state === viewing}
               className={`cursor-pointer rounded-[10px] px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-default disabled:opacity-60 ${
                 isLead
-                  ? "bg-orange-500 text-[var(--accent-fg)] hover:bg-orange-400"
+                  ? "bg-orange-500 text-accent-fg hover:bg-orange-400"
                   : "border border-gray-700 text-gray-300 hover:border-gray-600 hover:text-white"
               }`}
             >

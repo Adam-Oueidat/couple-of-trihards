@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { after } from "next/server";
-import { getDb, planAdjustments, type PlanAdjustmentRow } from "@trihards/db";
+import { getDb, planAdjustments, trainingPlans, type PlanAdjustmentRow } from "@trihards/db";
 import {
   applyAdjustment,
   buildTrainingPlan,
@@ -10,6 +10,7 @@ import {
   splitAdjustment,
   createLogger,
   matchSessions,
+  parseRawTrainingPlan,
   PLAN_ADJUST_JSON_SCHEMA,
   PLAN_BUILD_FALLBACK_MODEL,
   PLAN_BUILD_MODEL,
@@ -20,7 +21,8 @@ import {
   type RawTrainingPlan,
 } from "@trihards/core";
 import { getRecentActivities, type StravaIdentity } from "./strava";
-import { getAdjustablePlans, replacePlanSessions, type StoredPlan } from "./training-plans";
+import { getAdjustablePlans, type StoredPlan } from "./training-plans";
+import { UserFacingError } from "./user-facing-error";
 import { getOverrides } from "./plan-overrides";
 import { getWorkouts } from "./workouts";
 import { resolveToday } from "./coach-dates";
@@ -40,6 +42,8 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
  */
 
 const STALE_PENDING_SECONDS = 10 * 60;
+/** How often a running proposal marks itself alive, well inside STALE_PENDING_SECONDS. */
+const HEARTBEAT_MS = 60_000;
 /** How long the "applied — undo" note stays on the Plan page. */
 const UNDO_WINDOW_SECONDS = 24 * 3600;
 const MAX_REQUEST_LENGTH = 600;
@@ -78,11 +82,23 @@ function toView(row: PlanAdjustmentRow): AdjustmentView {
   };
 }
 
-async function setRow(id: string, patch: Partial<Pick<PlanAdjustmentRow, "status" | "result" | "error">>) {
-  await getDb()
+/**
+ * Writes `patch`; with `onlyIf`, only while the row still has that status, so
+ * a background result cannot overwrite a request discarded or superseded
+ * meanwhile. True when the row was written.
+ */
+async function setRow(
+  id: string,
+  patch: Partial<Pick<PlanAdjustmentRow, "status" | "result" | "error">>,
+  onlyIf?: PlanAdjustmentRow["status"] | PlanAdjustmentRow["status"][],
+): Promise<boolean> {
+  const statuses = onlyIf === undefined ? null : Array.isArray(onlyIf) ? onlyIf : [onlyIf];
+  const rows = await getDb()
     .update(planAdjustments)
     .set({ ...patch, updatedAt: Math.floor(Date.now() / 1000) })
-    .where(eq(planAdjustments.id, id));
+    .where(statuses ? and(eq(planAdjustments.id, id), inArray(planAdjustments.status, statuses)) : eq(planAdjustments.id, id))
+    .returning({ id: planAdjustments.id });
+  return rows.length > 0;
 }
 
 /**
@@ -106,7 +122,7 @@ async function propose(row: PlanAdjustmentRow, identity: StravaIdentity): Promis
     getWorkouts(identity.userId),
     getRecentActivities(identity, TRAINING_HISTORY_WEEKS),
   ]);
-  if (!plans) throw new Error("Your plan changed while the coach was working. Ask again.");
+  if (!plans) throw new UserFacingError("Your plan changed while the coach was working. Ask again.");
   const { joined } = plans;
   const today = resolveToday(undefined, activities);
   const { identity: coachIdentity, context } = await buildTrainingContext(identity, activities, today);
@@ -168,8 +184,10 @@ async function propose(row: PlanAdjustmentRow, identity: StravaIdentity): Promis
   });
   const message = await stream.finalMessage();
   await learned;
-  if (message.stop_reason === "refusal") throw new Error("The coach couldn't answer that. Try rewording it.");
-  if (message.stop_reason === "max_tokens") throw new Error("That change is too big to propose at once. Try a narrower request.");
+  if (message.stop_reason === "refusal") throw new UserFacingError("The coach couldn't answer that. Try rewording it.");
+  if (message.stop_reason === "max_tokens") {
+    throw new UserFacingError("That change is too big to propose at once. Try a narrower request.");
+  }
 
   const text = message.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -179,7 +197,7 @@ async function propose(row: PlanAdjustmentRow, identity: StravaIdentity): Promis
   try {
     proposal = JSON.parse(text) as AdjustModelOutput;
   } catch {
-    throw new Error("The coach's answer couldn't be read. Try again.");
+    throw new UserFacingError("The coach's answer couldn't be read. Try again.");
   }
   const checked = checkAdjustment(joined, overrides, proposal, today);
   log.info("plan adjustment proposed", {
@@ -193,39 +211,57 @@ async function propose(row: PlanAdjustmentRow, identity: StravaIdentity): Promis
 }
 
 async function run(row: PlanAdjustmentRow, identity: StravaIdentity) {
+  // Keeps the row fresh while the model works, so a slow answer is not taken
+  // for one lost to a restart (see getOpenAdjustment).
+  const heartbeat = setInterval(() => {
+    void getDb()
+      .update(planAdjustments)
+      .set({ updatedAt: Math.floor(Date.now() / 1000) })
+      .where(and(eq(planAdjustments.id, row.id), eq(planAdjustments.status, "pending")))
+      .catch(() => undefined);
+  }, HEARTBEAT_MS);
   try {
     const result = await propose(row, identity);
-    await setRow(row.id, { status: "ready", result: result as unknown as Record<string, unknown> });
+    // Only while still pending: a request discarded or replaced meanwhile stays gone.
+    await setRow(row.id, { status: "ready", result: result as unknown as Record<string, unknown> }, "pending");
   } catch (err) {
-    log.error("plan adjustment failed", { adjustmentId: row.id, error: err instanceof Error ? err.message : String(err) });
     const error =
       err instanceof Anthropic.APIError
         ? "The coach is unavailable right now. Try again in a minute."
-        : err instanceof Error
+        : err instanceof UserFacingError
           ? err.message
-          : "Something went wrong.";
-    await setRow(row.id, { status: "failed", error });
+          : "Something went wrong. Try again.";
+    log.error("plan adjustment failed", { adjustmentId: row.id, error: err instanceof Error ? err.message : String(err) });
+    await setRow(row.id, { status: "failed", error }, "pending").catch((e) =>
+      log.error("plan adjustment failure not recorded", { adjustmentId: row.id, error: String(e) }),
+    );
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 
 /** Asks the coach for a change; returns the pending request at once. */
 export async function startAdjustment(identity: StravaIdentity, text: unknown): Promise<AdjustmentView> {
   const requestText = typeof text === "string" ? text.trim() : "";
-  if (!requestText) throw new Error("Say what should change.");
-  if (requestText.length > MAX_REQUEST_LENGTH) throw new Error(`Keep it under ${MAX_REQUEST_LENGTH} characters.`);
+  if (!requestText) throw new UserFacingError("Say what should change.");
+  if (requestText.length > MAX_REQUEST_LENGTH) throw new UserFacingError(`Keep it under ${MAX_REQUEST_LENGTH} characters.`);
   const plans = await getAdjustablePlans(identity.userId);
-  if (!plans) throw new Error("There's no plan to adjust yet.");
+  if (!plans) throw new UserFacingError("There's no plan to adjust yet.");
 
-  // One conversation at a time: a new request replaces an unapplied one.
-  await getDb()
-    .update(planAdjustments)
-    .set({ status: "discarded", updatedAt: Math.floor(Date.now() / 1000) })
-    .where(and(eq(planAdjustments.userId, identity.userId), inArray(planAdjustments.status, ["pending", "ready", "failed"])));
-
-  const [row] = await getDb()
-    .insert(planAdjustments)
-    .values({ id: crypto.randomUUID(), userId: identity.userId, planId: plans.latest.id, status: "pending", request: requestText })
-    .returning();
+  // One conversation at a time: a new request replaces an unapplied one. One
+  // batch (a single transaction in libsql), so two requests sent together run
+  // one after the other and the second replaces the first: never two pending.
+  const db = getDb();
+  const [, [row]] = await db.batch([
+    db
+      .update(planAdjustments)
+      .set({ status: "discarded", updatedAt: Math.floor(Date.now() / 1000) })
+      .where(and(eq(planAdjustments.userId, identity.userId), inArray(planAdjustments.status, ["pending", "ready", "failed"]))),
+    db
+      .insert(planAdjustments)
+      .values({ id: crypto.randomUUID(), userId: identity.userId, planId: plans.latest.id, status: "pending", request: requestText })
+      .returning(),
+  ]);
   try {
     after(() => run(row, identity));
   } catch {
@@ -249,8 +285,9 @@ export async function getOpenAdjustment(userId: string): Promise<AdjustmentView 
   }
   if (row.status === "pending" && Date.now() / 1000 - row.updatedAt > STALE_PENDING_SECONDS) {
     const error = "The coach was interrupted. Ask again.";
-    await setRow(row.id, { status: "failed", error });
-    return { ...toView(row), status: "failed", error };
+    // Only if still pending: the answer may have landed since the read.
+    if (await setRow(row.id, { status: "failed", error }, "pending")) return { ...toView(row), status: "failed", error };
+    return getOpenAdjustment(userId);
   }
   return toView(row);
 }
@@ -266,17 +303,23 @@ async function owned(userId: string, id: string): Promise<PlanAdjustmentRow | nu
 /**
  * Applies a ready proposal, re-checked against the plan and the athlete's
  * edits as they are now. Returns how many changes went in.
+ *
+ * The plan writes and the move to "applied" go in one batch, which libsql runs
+ * as one transaction: each plan write applies only while the row is still
+ * ready, and the row moves ready → applied last. A second Apply that raced the
+ * first finds it applied and changes nothing; a failed write rolls the whole
+ * batch back, leaving the proposal ready to try again.
  */
 export async function applyAdjustmentById(identity: StravaIdentity, id: string): Promise<number> {
   const row = await owned(identity.userId, id);
-  if (!row || row.status !== "ready" || !row.result) throw new Error("That proposal isn't ready to apply.");
+  if (!row || row.status !== "ready" || !row.result) throw new UserFacingError("That proposal isn't ready to apply.");
   const result = row.result as unknown as AdjustmentResult;
   const [plans, overrides, activities] = await Promise.all([
     adjustable(identity.userId, row.planId),
     getOverrides(identity.userId),
     getRecentActivities(identity, TRAINING_HISTORY_WEEKS),
   ]);
-  if (!plans) throw new Error("Your plan has changed since. Ask the coach again.");
+  if (!plans) throw new UserFacingError("Your plan has changed since. Ask the coach again.");
   const checked = checkAdjustment(plans.joined, overrides, result.proposal, resolveToday(undefined, activities));
   // Each change goes to the plan that owns the session.
   const parts: [StoredPlan, CheckedAdjustment][] = plans.carried
@@ -290,17 +333,25 @@ export async function applyAdjustmentById(identity: StravaIdentity, id: string):
     : [[plans.latest, checked]];
   const previous: Record<string, RawPlannedSession[]> = {};
   const appliedSessions: Record<string, RawPlannedSession[]> = {};
+  const writes: { planId: string; next: RawTrainingPlan }[] = [];
   for (const [plan, part] of parts) {
     if (!part.changes.length) continue;
-    const next: RawTrainingPlan = applyAdjustment(plan.raw, part);
-    await replacePlanSessions(identity.userId, plan.id, next);
+    // Validated before the batch, so a bad plan is caught before anything is written.
+    const next = parseRawTrainingPlan(applyAdjustment(plan.raw, part));
+    writes.push({ planId: plan.id, next });
     previous[plan.id] = plan.raw.sessions;
     appliedSessions[plan.id] = next.sessions;
   }
-  await setRow(id, {
-    status: "applied",
-    result: { ...result, checked, previous, appliedSessions } as unknown as Record<string, unknown>,
-  });
+  const appliedResult = { ...result, checked, previous, appliedSessions } as unknown as Record<string, unknown>;
+
+  const claimed = await claimWithPlanWrites(
+    identity.userId,
+    id,
+    "ready",
+    { status: "applied", result: appliedResult },
+    writes.map(({ planId, next }) => ({ planId, raw: next })),
+  );
+  if (!claimed) throw new UserFacingError("That proposal isn't ready to apply.");
   log.info("plan adjustment applied", { adjustmentId: id, changes: checked.changes.length });
   return checked.changes.length;
 }
@@ -309,32 +360,72 @@ export async function applyAdjustmentById(identity: StravaIdentity, id: string):
 export async function undoAdjustment(userId: string, id: string): Promise<void> {
   const row = await owned(userId, id);
   const result = row?.result as unknown as AdjustmentResult | undefined;
-  if (!row || row.status !== "applied" || !result?.previous) throw new Error("There's nothing to undo.");
+  if (!row || row.status !== "applied" || !result?.previous) throw new UserFacingError("There's nothing to undo.");
   const plans = await getAdjustablePlans(userId);
   const byId = new Map([plans?.latest, plans?.carried].flatMap((p) => (p ? [[p.id, p] as const] : [])));
   const ids = Object.keys(result.previous);
   const unchanged =
     plans?.latest.id === row.planId &&
     ids.every((pid) => JSON.stringify(byId.get(pid)?.raw.sessions) === JSON.stringify(result.appliedSessions?.[pid]));
-  if (!unchanged) throw new Error("The plan has changed since, so this can't be undone automatically.");
-  for (const pid of ids) {
-    const plan = byId.get(pid)!;
-    await replacePlanSessions(userId, pid, { ...plan.raw, sessions: result.previous[pid] });
-  }
-  await setRow(id, { status: "discarded", result: { ...result, undone: true } as unknown as Record<string, unknown> });
+  if (!unchanged) throw new UserFacingError("The plan has changed since, so this can't be undone automatically.");
+  const restores = ids.map((pid) => ({ pid, raw: parseRawTrainingPlan({ ...byId.get(pid)!.raw, sessions: result.previous![pid] }) }));
+  // Claimed like apply: a second Undo racing the first finds nothing to claim.
+  const claimed = await claimWithPlanWrites(
+    userId,
+    id,
+    "applied",
+    { status: "discarded", result: { ...result, undone: true } as unknown as Record<string, unknown> },
+    restores.map(({ pid, raw }) => ({ planId: pid, raw })),
+  );
+  if (!claimed) throw new UserFacingError("There's nothing to undo.");
+}
+
+/**
+ * One batch: each plan's sessions are rewritten only while the adjustment
+ * still has status `from`, then the adjustment moves to `patch`, also only
+ * from `from`. True when this call moved it; false when it had moved on.
+ */
+async function claimWithPlanWrites(
+  userId: string,
+  id: string,
+  from: PlanAdjustmentRow["status"],
+  patch: Pick<PlanAdjustmentRow, "status" | "result">,
+  writes: { planId: string; raw: RawTrainingPlan }[],
+): Promise<boolean> {
+  const db = getDb();
+  const isFrom: SQL = and(
+    eq(planAdjustments.id, id),
+    eq(planAdjustments.userId, userId),
+    eq(planAdjustments.status, from),
+  )!;
+  const stillFrom = exists(db.select({ one: sql`1` }).from(planAdjustments).where(isFrom));
+  const planWrites = writes.map(({ planId, raw }) =>
+    // The same write as replacePlanSessions, made conditional.
+    db
+      .update(trainingPlans)
+      .set({ sessions: raw.sessions, discipline: raw.discipline as "swim" | "ride" | "run" | "multi" })
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId), stillFrom)),
+  );
+  const claim = db
+    .update(planAdjustments)
+    .set({ ...patch, updatedAt: Math.floor(Date.now() / 1000) })
+    .where(isFrom)
+    .returning({ id: planAdjustments.id });
+  const results = await db.batch([...planWrites, claim] as unknown as [typeof claim]);
+  return (results[results.length - 1] as { id: string }[]).length > 0;
 }
 
 export async function discardAdjustment(userId: string, id: string): Promise<boolean> {
   const row = await owned(userId, id);
   if (!row || row.status === "applied") return false;
-  await setRow(id, { status: "discarded" });
-  return true;
+  // Not over an apply that landed since the read.
+  return setRow(id, { status: "discarded" }, ["pending", "ready", "failed"]);
 }
 
 /** Hides an applied adjustment's undo banner. */
 export async function dismissAdjustment(userId: string, id: string): Promise<void> {
   const row = await owned(userId, id);
   if (row?.status === "applied" && row.result) {
-    await setRow(id, { result: { ...row.result, dismissed: true } });
+    await setRow(id, { result: { ...row.result, dismissed: true } }, "applied");
   }
 }

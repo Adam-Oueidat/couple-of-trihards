@@ -15,7 +15,7 @@
   --text-primary: #1a1410;
   --text-secondary: #3a3128;
   --text-muted: #6b6253;
-  --text-faint: #948774;
+  --text-faint: #8a7c66; /* 3.9:1 on --card, 3.5:1 on --page */
 
   --accent: #c54f25;
   --accent-hover: #a8401a;
@@ -53,8 +53,8 @@
 
   --text-primary: #f4ead6;
   --text-secondary: #ccbf9c;
-  --text-muted: #877a5e;
-  --text-faint: #524634;
+  --text-muted: #9a8c6e; /* 5.3:1 on --card, 4.8:1 on --inset */
+  --text-faint: #786a50; /* 3.3:1 on --card: helper text stays legible */
 
   --accent: #f4a261;
   --accent-hover: #fab578;
@@ -106,10 +106,15 @@
   /* "white" in this codebase is used for primary text, not literal white */
   --color-white: var(--text-primary);
 
-  /* Accent (was orange) */
+  /* Accent (was orange). `text-accent-fg` is the foreground for anything
+     filled with the accent: white on terracotta, espresso on amber. Never put
+     `text-white` (= primary text) on an accent fill — it is cream in dark. */
+  --color-accent-fg: var(--accent-fg);
+  --color-orange-600: var(--accent-hover);
   --color-orange-500: var(--accent);
   --color-orange-400: var(--accent-hover);
   --color-orange-300: var(--accent-hover);
+  --color-orange-200: var(--accent-hover);
 
   /* Discipline semantics */
   --color-green-400: var(--run);
@@ -122,8 +127,10 @@
   --color-purple-500: var(--strength);
 
   /* Status */
+  --color-red-300: var(--err);
   --color-red-400: var(--err);
   --color-red-500: var(--err);
+  --color-red-600: var(--err);
   --color-yellow-400: var(--warn);
   --color-yellow-500: var(--warn);
 }

@@ -2,10 +2,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createLogger, SUMMARY_MODEL, type StravaActivity } from "@trihards/core";
 import { learnFromAthlete } from "./brain-notes";
 import {
+  claimMarker,
+  compareAndSetSummary,
   getLatestConversationMessages,
   getRecentConversations,
+  LEARNED_MARKER,
   messageToText,
-  setConversationSummary,
+  summaryState,
   type ConversationMeta,
   type StoredMessage,
 } from "./chat";
@@ -30,11 +33,14 @@ const TRANSCRIPT_MESSAGE_CHARS = 1500;
 const TRANSCRIPT_TOTAL_CHARS = 6000;
 // A finished chat read for standing notes gets more room than one quoted in a prompt.
 const LEARN_TRANSCRIPT_CHARS = 12000;
+// A claim on a chat older than this was lost (a restart mid-summary) and may be taken over.
+const CLAIM_STALE_SECONDS = 5 * 60;
 
 export interface MemoryEntry {
   // Athlete-local date the chat took place, YYYY-MM-DD.
   date: string;
-  // A finished chat is a recap; one still open today is quoted as it stands.
+  // A finished chat is a recap; one still open today is quoted as it stands,
+  // and so is a finished one whose recap is not written yet.
   kind: "recap" | "transcript";
   text: string;
 }
@@ -100,7 +106,11 @@ export function formatCoachingMemory(
     .map(
       (e) =>
         `### Chat on ${dayOfWeekOf(e.date)} ${e.date} (${relativeDay(e.date, today)}) — ${
-          e.kind === "recap" ? "recap" : "still open, quoted as it stands"
+          e.kind === "recap"
+            ? "recap"
+            : e.date < today
+              ? "quoted as it ended"
+              : "still open, quoted as it stands"
         }\n${e.text}`,
     )
     .join("\n\n");
@@ -146,6 +156,12 @@ export async function summarizeConversation(
       },
     ],
   });
+  // A recap is replayed into every later prompt, so a cut-off or refused one
+  // would become permanent context. Only a finished one is kept.
+  if (res.stop_reason !== "end_turn") {
+    log.warn("conversation summary not finished", { stopReason: res.stop_reason });
+    return null;
+  }
   const text = res.content
     .filter((b): b is Anthropic.TextBlock => b.type === "text")
     .map((b) => b.text)
@@ -156,11 +172,35 @@ export async function summarizeConversation(
 
 // Summarize a finished conversation and store the result on it. Best-effort:
 // returns null rather than throwing, since memory must never block a reply.
+//
+// The chat is claimed first (see the markers in chat.ts), so when two requests
+// recall the memory at once only one summarises it and only one hands the
+// transcript to learnFromAthlete; the other gets null and quotes the chat
+// instead. Once its notes are learned that is recorded, so a recap that keeps
+// failing is retried on its own without reading the chat for notes again.
 export async function summarizeAndStore(
   userId: string,
   conversation: ConversationMeta,
   date: string,
 ): Promise<string | null> {
+  const state = summaryState(conversation.summary);
+  if (state.kind === "recap") return state.text;
+  const now = Math.floor(Date.now() / 1000);
+  if (state.kind === "claimed" && now - state.at < CLAIM_STALE_SECONDS) return null;
+  const alreadyLearned = state.kind === "learned" || (state.kind === "claimed" && state.learned);
+  const claim = claimMarker(now, alreadyLearned);
+  try {
+    if (!(await compareAndSetSummary(userId, conversation.id, conversation.summary, claim))) return null;
+  } catch (err) {
+    log.warn("conversation summary claim failed", {
+      userId,
+      conversationId: conversation.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+
+  let learned = alreadyLearned;
   try {
     const turns = textTurns(
       await getLatestConversationMessages(userId, conversation.id, 50),
@@ -168,24 +208,31 @@ export async function summarizeAndStore(
     // The recap is what the chat settled; the notes are what it revealed that
     // will still be true in a month. Read for both at once, since the reply
     // waits on this.
-    const [summary] = await Promise.all([
+    const [summary, learning] = await Promise.allSettled([
       summarizeConversation(turns, date),
-      learnFromAthlete(userId, {
-        source: "chat",
-        date,
-        text: formatTranscript(turns, LEARN_TRANSCRIPT_CHARS),
-      }),
+      alreadyLearned
+        ? Promise.resolve(true)
+        : learnFromAthlete(userId, {
+            source: "chat",
+            date,
+            text: formatTranscript(turns, LEARN_TRANSCRIPT_CHARS),
+          }),
     ]);
-    if (summary) await setConversationSummary(userId, conversation.id, summary);
-    return summary;
+    learned = learning.status === "fulfilled" && learning.value;
+    if (summary.status === "rejected") throw summary.reason;
+    if (summary.value && (await compareAndSetSummary(userId, conversation.id, claim, summary.value))) {
+      return summary.value;
+    }
   } catch (err) {
     log.warn("conversation summary failed", {
       userId,
       conversationId: conversation.id,
       error: err instanceof Error ? err.message : String(err),
     });
-    return null;
   }
+  // No recap: release the claim, remembering whether the notes were learned.
+  await compareAndSetSummary(userId, conversation.id, claim, learned ? LEARNED_MARKER : null).catch(() => undefined);
+  return null;
 }
 
 // The athlete's recent chats with the coach, as prompt text, or null when there
@@ -208,10 +255,13 @@ export async function getCoachingMemory(
   const entries = await Promise.all(
     recent.map(async (c): Promise<MemoryEntry | null> => {
       const date = localDateOf(c.lastMessageAt, activities);
-      if (c.summary) return { date, kind: "recap", text: c.summary };
+      const state = summaryState(c.summary);
+      if (state.kind === "recap") return { date, kind: "recap", text: state.text };
       if (date < today) {
         const summary = await summarizeAndStore(userId, c, date);
-        return summary ? { date, kind: "recap", text: summary } : null;
+        if (summary) return { date, kind: "recap", text: summary };
+        // Being summarised elsewhere, or the recap failed: quote it instead,
+        // so what was settled in it is not missing from this prompt.
       }
       const text = formatTranscript(
         textTurns(

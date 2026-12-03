@@ -22,6 +22,21 @@ export async function POST(request: NextRequest) {
   }
 
   const db = getDb();
+
+  // A second key would be claimed (and burned) while the first stays bound,
+  // leaving the athlete with two licences and one wasted key.
+  const [existing] = await db
+    .select({ id: licenses.id })
+    .from(licenses)
+    .where(and(eq(licenses.boundUserId, auth.userId), isNull(licenses.revokedAt)));
+  if (existing) {
+    log.info("license activation skipped, already licensed", { userId: auth.userId });
+    return NextResponse.json(
+      { error: "This account already has an active license.", reason: "already_licensed" },
+      { status: 409 },
+    );
+  }
+
   const now = Math.floor(Date.now() / 1000);
   // Clear expires_at on claim — bound keys are permanent.
   const [claimed] = await db

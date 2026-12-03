@@ -32,7 +32,7 @@ Other useful scripts (run from the repo root): `pnpm build`, `pnpm lint`, `pnpm 
 
 ### Training plans are per-user
 
-Each athlete's plan is a row in `training_plans`, uploaded on the Plan tab and parsed out of the document by the Claude API. **There is no default plan at read time**: an athlete without a row has no plan, and the calendar, plan tab, and coach prompt must all say so rather than falling back to anything. `SEED_PLAN` in `@trihards/core` (the bundled `runna-plan.json`) exists solely for the one-time `pnpm db:backfill-seed-plan <athlete-or-user-id>` backfill that assigns it to the one athlete it was written for — never import it into a read path.
+Each athlete's plan is a row in `training_plans`, uploaded on the Plan tab and parsed out of the document by the Claude API. **There is no default plan at read time**: an athlete without a row has no plan, and the calendar, plan tab, and coach prompt must all say so rather than falling back to anything. `SEED_PLAN` in `@trihards/core/seed-plan` (the bundled `runna-plan.json`) exists solely for the one-time `pnpm db:backfill-seed-plan <athlete-or-user-id>` backfill that assigns it to the one athlete it was written for — never import it into a read path.
 
 ### The coach has one memory
 

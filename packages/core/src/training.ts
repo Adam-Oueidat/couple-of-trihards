@@ -1,12 +1,28 @@
 import { Discipline, StravaActivity, WeeklyVolume } from "./types/strava";
 
+// Strava sport types by the discipline they train. Everything else (Walk,
+// Hike, Yoga, Rowing, skiing, racket sports…) is "other": real activity, but
+// not one of the three legs or a gym session.
+const RUN_TYPES = new Set(["Run", "VirtualRun", "TrailRun"]);
+const RIDE_TYPES = new Set([
+  "Ride",
+  "VirtualRide",
+  "GravelRide",
+  "MountainBikeRide",
+  "EBikeRide",
+  "EMountainBikeRide",
+  "Handcycle",
+  "Velomobile",
+]);
+const SWIM_TYPES = new Set(["Swim", "OpenWaterSwim"]);
+const STRENGTH_TYPES = new Set(["WeightTraining", "Crossfit", "Workout", "HighIntensityIntervalTraining"]);
+
 export function getDiscipline(activity: StravaActivity): Discipline {
   const t = activity.sport_type ?? activity.type;
-  if (t === "Run" || t === "VirtualRun" || t === "TrailRun") return "run";
-  if (t === "Ride" || t === "VirtualRide" || t === "GravelRide" || t === "MountainBikeRide" || t === "EBikeRide") return "ride";
-  if (t === "Swim" || t === "OpenWaterSwim") return "swim";
-  if (t === "WeightTraining" || t === "Crossfit" || t === "Workout" || t === "HighIntensityIntervalTraining")
-    return "strength";
+  if (RUN_TYPES.has(t)) return "run";
+  if (RIDE_TYPES.has(t)) return "ride";
+  if (SWIM_TYPES.has(t)) return "swim";
+  if (STRENGTH_TYPES.has(t)) return "strength";
   return "other";
 }
 
@@ -119,8 +135,14 @@ export function estimateTSS(act: StravaActivity): number {
   const mins = act.moving_time / 60;
   const discipline = getDiscipline(act);
   // Without a suffer score, a minute of lifting is not a minute of running:
-  // most of a strength session is rest between sets.
-  const intensityFactor = discipline === "ride" ? 0.8 : discipline === "strength" ? 0.6 : 1.0;
+  // most of a strength session is rest between sets. "Other" is mostly walks,
+  // hikes and yoga, at or below recovery intensity: counted at a full point a
+  // minute, a three-hour hike would outweigh a long run and sink Form. 0.3 is
+  // roughly what an hour in Z1 scores on the TSS scale (~20-30 per hour), so
+  // the time still registers without reading as training stress. An "other"
+  // that was genuinely hard carries a suffer score, which wins above.
+  const intensityFactor =
+    discipline === "ride" ? 0.8 : discipline === "strength" ? 0.6 : discipline === "other" ? 0.3 : 1.0;
   return Math.round(mins * intensityFactor);
 }
 

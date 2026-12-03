@@ -1,5 +1,6 @@
 import { ActivityMetrics, DetailedActivity, StreamSet } from "@trihards/core";
 import { getDiscipline, formatSecondsAsClock } from "@trihards/core";
+import { formatSwimMetres } from "../distance";
 
 export interface DetailResponse {
   activity: DetailedActivity;
@@ -114,7 +115,7 @@ export function formatLapDistance(
   discipline: ReturnType<typeof getDiscipline>,
 ): string {
   return discipline === "swim"
-    ? `${Math.round(meters)} m`
+    ? formatSwimMetres(meters)
     : `${(meters / 1000).toFixed(2)} km`;
 }
 

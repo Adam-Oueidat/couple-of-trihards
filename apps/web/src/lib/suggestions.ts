@@ -24,15 +24,11 @@ import {
   type StravaIdentity,
 } from "./strava";
 import { getActiveTrainingPlan } from "./training-plans";
-import { getOverrides, setOverride, validateOverrideInput } from "./plan-overrides";
-import {
-  addWorkout,
-  deleteWorkout,
-  getWorkouts,
-  updateWorkout,
-  validateWorkoutInput,
-  type CustomWorkout,
-} from "./workouts";
+import type { BatchItem } from "drizzle-orm/batch";
+import { and, eq } from "drizzle-orm";
+import { customWorkouts, getDb, type Db } from "@trihards/db";
+import { getOverrides, overrideWrite, sessionPlanIds, validateOverrideInput } from "./plan-overrides";
+import { getWorkouts, validateWorkoutInput, type CustomWorkout, type WorkoutInput } from "./workouts";
 import { getQualityProfiles } from "./quality-scan";
 import { getNotes, ruledOutFrom } from "./brain-notes";
 import { resolveToday } from "./coach-dates";
@@ -209,16 +205,26 @@ export async function acceptSuggestion(
     return { conflict: c, option };
   });
 
-  const workout = await addWorkout(userId, validateWorkoutInput(sessionInput(session, input.date)), "athlete");
+  // Everything the athlete confirmed lands in one batch, which libsql runs as
+  // one transaction: a failure part-way never leaves the session added with
+  // only some of the clashes it caused dealt with.
+  const db = getDb();
+  const writes: BatchItem<"sqlite">[] = [];
+  const addWrite = insertWorkout(db, userId, validateWorkoutInput(sessionInput(session, input.date)));
   const changes: string[] = [`Added ${session.name} on ${weekdayOf(input.date)}.`];
 
   const pickedOn = `${session.name} on ${weekdayOf(input.date)}`;
+  // Overrides are stamped with the plan that owns their session, the same as
+  // setOverride does, so a later plan never inherits them.
+  const owners = plan.some(({ conflict, option }) => conflict.source === "plan" && option.action !== "keep")
+    ? await sessionPlanIds(userId)
+    : null;
   for (const { conflict: c, option } of plan) {
     if (option.action === "keep") continue;
 
     if (c.source === "plan") {
-      // Rebuild the whole row: setOverride writes every field, so anything the
-      // athlete already changed on this session (a rename, an earlier move)
+      // Rebuild the whole row: the override write sets every field, so anything
+      // the athlete already changed on this session (a rename, an earlier move)
       // has to be carried over or it would be wiped.
       const existing = input.overrides?.[c.sessionId];
       const base = {
@@ -234,46 +240,78 @@ export async function acceptSuggestion(
         km: existing?.km,
       };
       if (option.action === "move") {
-        await setOverride(
-          userId,
-          validateOverrideInput({
-            ...base,
-            newDate: option.newDate,
-            reason: `Moved to leave an easy day after ${pickedOn}`,
-          }),
+        writes.push(
+          overrideWrite(
+            db,
+            userId,
+            validateOverrideInput({
+              ...base,
+              newDate: option.newDate,
+              reason: `Moved to leave an easy day after ${pickedOn}`,
+            }),
+            owners?.get(c.sessionId) ?? null,
+          ),
         );
         changes.push(`Moved ${c.name} to ${weekdayOf(option.newDate!)}.`);
       } else {
-        await setOverride(
-          userId,
-          validateOverrideInput({
-            ...base,
-            skipped: true,
-            skipReason:
-              option.action === "replace"
-                ? `Replaced by ${session.name}`
-                : `Swapped for an easy day after ${pickedOn}`,
-          }),
+        writes.push(
+          overrideWrite(
+            db,
+            userId,
+            validateOverrideInput({
+              ...base,
+              skipped: true,
+              skipReason:
+                option.action === "replace"
+                  ? `Replaced by ${session.name}`
+                  : `Swapped for an easy day after ${pickedOn}`,
+            }),
+            owners?.get(c.sessionId) ?? null,
+          ),
         );
         changes.push(`Marked ${c.name} as skipped.`);
       }
     } else if (option.action === "move") {
-      await updateWorkout(userId, c.sessionId, { date: option.newDate });
+      writes.push(
+        db
+          .update(customWorkouts)
+          .set({ date: option.newDate })
+          .where(and(eq(customWorkouts.id, c.sessionId), eq(customWorkouts.userId, userId))),
+      );
       changes.push(`Moved ${c.name} to ${weekdayOf(option.newDate!)}.`);
     } else {
-      await deleteWorkout(userId, c.sessionId);
+      writes.push(
+        db.delete(customWorkouts).where(and(eq(customWorkouts.id, c.sessionId), eq(customWorkouts.userId, userId))),
+      );
       changes.push(`Removed ${c.name} from your calendar.`);
     }
 
     if (option.action === "ease" && option.replacement) {
-      await addWorkout(
-        userId,
-        validateWorkoutInput(sessionInput(option.replacement, c.date)),
-        "athlete",
-      );
+      writes.push(insertWorkout(db, userId, validateWorkoutInput(sessionInput(option.replacement, c.date))));
       changes.push(`Added ${option.replacement.name} on ${weekdayOf(c.date)}.`);
     }
   }
 
+  const [added] = await db.batch([addWrite, ...writes]);
+  const [workout] = added as CustomWorkout[];
   return { workout, changes };
 }
+
+// The same row addWorkout writes, as a statement for the batch above.
+function insertWorkout(db: Db, userId: string, input: WorkoutInput) {
+  return db
+    .insert(customWorkouts)
+    .values({
+      id: crypto.randomUUID(),
+      userId,
+      date: input.date,
+      discipline: input.discipline,
+      name: input.name,
+      distanceKm: input.distanceKm,
+      durationMin: input.durationMin,
+      notes: input.notes,
+      addedBy: "athlete",
+    })
+    .returning();
+}
+

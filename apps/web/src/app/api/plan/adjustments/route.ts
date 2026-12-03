@@ -3,6 +3,7 @@ import { analyzeLimiter, defaultLimiter } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
 import { getOpenAdjustment, startAdjustment } from "@/lib/plan-adjustments";
+import { UserFacingError, userMessage } from "@/lib/user-facing-error";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,9 @@ export async function POST(request: NextRequest) {
   try {
     return NextResponse.json(await startAdjustment(auth, body?.request), { status: 202 });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Invalid request" }, { status: 400 });
+    return NextResponse.json(
+      { error: userMessage(err, "Could not ask the coach. Try again.") },
+      { status: err instanceof UserFacingError ? 400 : 500 },
+    );
   }
 }

@@ -3,11 +3,11 @@ import {
   applyPlanOverrides,
   matchSessions,
   planWeeks,
-  SEED_PLAN,
   getWeekStart,
   type PlanOverride,
   type PlanOverrideMap,
 } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 // An athlete can edit a plan session's name, type and distance. The edit is
 // stored as an override layered on top of the plan rather than written back

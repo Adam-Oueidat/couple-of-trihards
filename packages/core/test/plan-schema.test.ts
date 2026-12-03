@@ -6,11 +6,11 @@ import {
   getCurrentWeekSessions,
   parseRawTrainingPlan,
   planWeeks,
-  SEED_PLAN,
   TRAINING_PLAN_JSON_SCHEMA,
   type CustomWorkoutInput,
   type RawTrainingPlan,
 } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 // Plans now arrive from an athlete's upload, parsed out of a PDF by a model, so
 // nothing about them can be assumed. These tests pin the validator that stands

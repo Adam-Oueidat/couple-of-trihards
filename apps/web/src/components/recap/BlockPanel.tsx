@@ -10,6 +10,7 @@ import {
 import { DisciplineGlyph } from "../DisciplineGlyph";
 import { BlockStrip } from "./BlockStrip";
 import { Delta, MeterBar, Reads, Readout, Rule, pctChange } from "./parts";
+import { formatSwimMetres } from "../distance";
 
 const DISCIPLINE_COLOR: Record<TrainingDiscipline, string> = {
   swim: "var(--swim)",
@@ -135,7 +136,7 @@ export function BlockPanel({ recap }: { recap: BlockRecap }) {
                 <div className="mt-1.5 font-data text-[11px] text-gray-500">
                   {now.sessions === 0
                     ? "nothing logged"
-                    : `${formatDuration(now.minutes)}${key === "strength" ? "" : ` · ${now.km.toFixed(1)} km`} · ${now.sessions} session${now.sessions === 1 ? "" : "s"}`}
+                    : `${formatDuration(now.minutes)}${key === "strength" ? "" : key === "swim" ? ` · ${formatSwimMetres(now.km * 1000)}` : ` · ${now.km.toFixed(1)} km`} · ${now.sessions} session${now.sessions === 1 ? "" : "s"}`}
                 </div>
               </div>
               <div className="text-right">

@@ -1,11 +1,12 @@
 "use client";
 
 import type { DragEvent } from "react";
-import type { PlannedSession } from "@trihards/core";
+import type { PlannedSession, StravaActivity } from "@trihards/core";
 import type { CustomWorkout } from "@/lib/workouts";
 import { DisciplineGlyph } from "../DisciplineGlyph";
 import { DISCIPLINE_PILL } from "../discipline-pill";
 import { sessionLabel } from "./session-label";
+import { ActivityChip } from "./ActivityChip";
 import { SKIPPED_BADGE, SKIPPED_CHIP, type CalendarDayActions } from "./types";
 
 export type DragPayload =
@@ -20,6 +21,9 @@ interface Props extends CalendarDayActions {
   planByDate: Map<string, PlannedSession[]>;
   workoutsByDate: Map<string, CustomWorkout[]>;
   doneByDate: Map<string, Set<string>>;
+  /** Recorded activities no planned session or custom workout accounts for. */
+  unplannedByDate: Map<string, StravaActivity[]>;
+  openActivity: (a: StravaActivity) => void;
   dragOverDate: string | null;
   draggingId: string | null;
   onDragStart: (e: DragEvent, payload: DragPayload) => void;
@@ -41,6 +45,8 @@ export function MonthGrid({
   planByDate,
   workoutsByDate,
   doneByDate,
+  unplannedByDate,
+  openActivity,
   dragOverDate,
   draggingId,
   onDragStart,
@@ -75,6 +81,7 @@ export function MonthGrid({
             const sessions = planByDate.get(dateStr) ?? [];
             const custom = workoutsByDate.get(dateStr) ?? [];
             const done = doneByDate.get(dateStr);
+            const unplanned = unplannedByDate.get(dateStr) ?? [];
 
             return (
               <div
@@ -241,6 +248,9 @@ export function MonthGrid({
                       </div>
                     );
                   })}
+                  {unplanned.map((a) => (
+                    <ActivityChip key={a.id} activity={a} onOpen={openActivity} size="grid" />
+                  ))}
                 </div>
               </div>
             );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchSessions, daysUntilRace, SEED_PLAN, type StravaActivity } from "../src";
+import { matchSessions, daysUntilRace, type StravaActivity } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 // Regression: "today" used to be computed with toISOString() (UTC). For an
 // athlete in a negative-offset timezone on Sunday evening, the UTC clock has

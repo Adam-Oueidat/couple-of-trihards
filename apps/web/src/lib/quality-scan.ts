@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import {
   getDb,
   activityQuality,
@@ -346,14 +346,18 @@ export async function getQualityProfiles(
   fromDate?: string,
 ): Promise<QualityProfile[]> {
   const db = getDb();
+  // The date bound is in the query: an athlete's whole history of rows is
+  // otherwise read (and parsed) on every prompt just to keep the last weeks.
   const rows = await db
     .select()
     .from(activityQuality)
-    .where(eq(activityQuality.userId, userId));
+    .where(
+      fromDate
+        ? and(eq(activityQuality.userId, userId), gte(activityQuality.startDate, fromDate))
+        : eq(activityQuality.userId, userId),
+    );
 
-  return rows
-    .filter((r) => !fromDate || r.startDate >= fromDate)
-    .map((r) => ({
+  return rows.map((r) => ({
       activityId: r.activityId,
       date: r.startDate,
       name: r.name,

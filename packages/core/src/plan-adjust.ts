@@ -1,5 +1,7 @@
 import {
   buildTrainingPlan,
+  sessionSlug,
+  uniqueSessionName,
   SESSION_TYPES,
   type PlanOverrideMap,
   type RawPlannedSession,
@@ -191,14 +193,14 @@ export function applyAdjustment(plan: RawTrainingPlan, checked: CheckedAdjustmen
   const built = buildTrainingPlan(plan).sessions;
   const drop = new Set(checked.changes.flatMap((c) => (c.before ? [c.before.id] : [])));
   const sessions: RawPlannedSession[] = plan.sessions.filter((_, i) => !drop.has(built[i].id));
-  const taken = new Set(sessions.map((s) => `${s.date}|${s.name}`));
+  const taken = new Set(sessions.map((s) => sessionSlug(s.date, s.name)));
   for (const c of checked.changes) {
     if (!c.after) continue;
     const s = { ...c.after };
-    // Keep ids unique: a new session named like one already on that day
-    // would share its id, and with it the athlete's edits.
-    if (taken.has(`${s.date}|${s.name}`)) s.name = `${s.name} (coach)`;
-    taken.add(`${s.date}|${s.name}`);
+    // Keep ids unique: a new session whose name slugs like one already on
+    // that day would share its id, and with it the athlete's edits. Checked
+    // by slug, and repeatedly, so a second "(coach)" gets "(coach 2)".
+    s.name = uniqueSessionName(s.date, s.name, taken, "coach");
     sessions.push(s);
   }
   // Sessions of a single-sport plan inherit its sport; once the coach mixes in

@@ -238,3 +238,24 @@ describe("recall", () => {
     expect(text).not.toContain("Empty:");
   });
 });
+
+describe("note repeats", () => {
+  it("are caught whatever the case, punctuation or spacing", () => {
+    const existing = [
+      { id: "id-swim", kind: "health" as const, text: "Can't swim until Nov.", notedOn: "2026-10-01", rulesOut: [], until: null },
+    ];
+    const changes = notes.checkNoteChanges(
+      {
+        add: [
+          { kind: "health", text: "cant  swim until nov", rules_out: [], until: "" },
+          { kind: "health", text: "Knee sore on descents", rules_out: [], until: "" },
+          { kind: "health", text: "Knee sore on descents!", rules_out: [], until: "" },
+        ],
+        update: [],
+        retire: [],
+      },
+      existing,
+    );
+    expect(changes.add.map((a) => a.text)).toEqual(["Knee sore on descents"]);
+  });
+});

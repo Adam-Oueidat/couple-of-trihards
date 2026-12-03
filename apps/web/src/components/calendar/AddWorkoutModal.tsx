@@ -125,7 +125,7 @@ export function AddWorkoutModal({ form, setForm, saving, error, onSubmit }: Prop
               type="button"
               onClick={onSubmit}
               disabled={saving || !form.name.trim()}
-              className="flex-1 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="flex-1 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
             >
               {saving ? "Saving..." : "Add"}
             </button>

@@ -124,9 +124,29 @@ export function zonesUnreachable(
 // Time in zone
 // ---------------------------------------------------------------------------
 
-export const HR_HIST_MIN = 90;
+// 40 bpm, not the 90 it used to be: an easy swim, a recovery spin or a fit
+// athlete's warm-up sits well under 90, and a floor there threw that time
+// away as if the strap had dropped out — inflating every Z2+ share.
+export const HR_HIST_MIN = 40;
 export const HR_HIST_MAX = 220;
 export const HR_HIST_LEN = HR_HIST_MAX - HR_HIST_MIN + 1;
+
+/**
+ * Histograms stored before the floor moved start at 90 bpm (131 buckets).
+ * Their length tells them apart, so they are re-aligned on read instead of
+ * forcing a re-scan that costs a Strava read per activity.
+ */
+const LEGACY_HIST_MIN = 90;
+const LEGACY_HIST_LEN = HR_HIST_MAX - LEGACY_HIST_MIN + 1;
+
+/** A stored histogram on the current bucket layout, whichever layout it was saved in. */
+export function alignHistogram(hist: number[]): number[] {
+  if (hist.length !== LEGACY_HIST_LEN) return hist;
+  return [...new Array<number>(LEGACY_HIST_MIN - HR_HIST_MIN).fill(0), ...hist];
+}
+
+/** Below this a heart-rate sample is a strap dropout, not a heart rate. */
+const HR_DROPOUT_BPM = HR_HIST_MIN;
 
 /**
  * A paused watch leaves a hole between two consecutive samples. Attributing
@@ -170,12 +190,14 @@ export function buildHrHistogram(
     const bpm = hr[i];
     // Strap dropouts read as 0 or an implausibly low value; they are absence
     // of data, not time spent at that heart rate.
-    if (!bpm || bpm < HR_HIST_MIN) continue;
+    if (!bpm || !Number.isFinite(bpm) || bpm < HR_DROPOUT_BPM) continue;
     const dt =
       i + 1 < time.length
         ? Math.min(Math.max(0, time[i + 1] - time[i]), maxGap)
         : medianDt;
-    const bucket = Math.min(HR_HIST_LEN - 1, bpm - HR_HIST_MIN);
+    // Clamped both ways and rounded: a smoothed stream can carry 139.6 bpm,
+    // and a fractional index would write a stray property, not a bucket.
+    const bucket = Math.max(0, Math.min(HR_HIST_LEN - 1, Math.round(bpm) - HR_HIST_MIN));
     seconds[bucket] += dt;
     attributed += dt;
   }
@@ -209,7 +231,8 @@ export interface ZoneTime {
  * zones, or whose /athlete/zones call starts succeeding, would otherwise
  * invalidate every stored row and force a full re-scan at a Strava read each.
  */
-export function bucketHistogram(hist: number[], model: ZoneModel): ZoneTime {
+export function bucketHistogram(stored: number[], model: ZoneModel): ZoneTime {
+  const hist = alignHistogram(stored);
   const seconds: [number, number, number, number, number] = [0, 0, 0, 0, 0];
   if (model.source !== "none") {
     for (let i = 0; i < hist.length && i < HR_HIST_LEN; i++) {
@@ -224,7 +247,8 @@ export function bucketHistogram(hist: number[], model: ZoneModel): ZoneTime {
 
 export function sumHistograms(hists: number[][]): number[] {
   const out = new Array<number>(HR_HIST_LEN).fill(0);
-  for (const h of hists) {
+  for (const stored of hists) {
+    const h = alignHistogram(stored);
     for (let i = 0; i < h.length && i < HR_HIST_LEN; i++) out[i] += h[i];
   }
   return out;
@@ -234,6 +258,12 @@ export function sumHistograms(hists: number[][]): number[] {
 // Aerobic decoupling
 // ---------------------------------------------------------------------------
 
+/**
+ * Heart-rate samples under this are left out of decoupling. Kept at the old
+ * histogram floor on purpose: in a steady 40-minute run anything below 90 is
+ * a strap still settling, and counting it would flatter the first half.
+ */
+const DECOUPLING_MIN_HR = 90;
 /** Minimum steady running time before a decoupling figure means anything. */
 const DECOUPLING_MIN_SECONDS = 40 * 60;
 /** Above this coefficient of variation in speed the effort was not steady. */
@@ -272,7 +302,7 @@ export function aerobicDecoupling(
     let beats = 0;
     let n = 0;
     for (let i = from; i < to; i++) {
-      if (!hr[i] || hr[i] < HR_HIST_MIN || !vel[i]) continue;
+      if (!hr[i] || hr[i] < DECOUPLING_MIN_HR || !vel[i]) continue;
       speed += vel[i];
       beats += hr[i];
       n++;
@@ -291,7 +321,7 @@ export function aerobicDecoupling(
     speeds.reduce((sum, v) => sum + (v - mean) ** 2, 0) / Math.max(1, speeds.length);
   const cv = mean > 0 ? Math.sqrt(variance) / mean : 1;
 
-  const meanHr = hr.filter((h) => h >= HR_HIST_MIN);
+  const meanHr = hr.filter((h) => h >= DECOUPLING_MIN_HR);
   const avgHr =
     meanHr.length > 0 ? meanHr.reduce((a, b) => a + b, 0) / meanHr.length : Infinity;
 
@@ -854,9 +884,4 @@ export function summaryZones(
   return out;
 }
 
-/** Calendar-date arithmetic in UTC, matching the rest of the codebase. */
-export function shiftDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().split("T")[0];
-}
+

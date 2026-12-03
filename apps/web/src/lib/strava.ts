@@ -46,6 +46,16 @@ const RETRY_BACKOFF_MS = [300, 900];
 const PAGE_SIZE = 100;
 const PAGE_WINDOW = 4;
 
+// Hard ceiling on one activities walk. 52 weeks of even a heavy training load
+// is well under 1,000 activities (ten pages); this bound exists so a bad
+// `after` (or a Strava bug that never returns a short page) cannot keep us
+// spending the 100-reads/15-min budget forever.
+const MAX_PAGES = 20;
+
+// Every Strava request gives up after this long. Without it a hung TCP
+// connection held the render (and the in-flight refresh slot) indefinitely.
+export const STRAVA_TIMEOUT_MS = 10_000;
+
 function isRetryable(status: number): boolean {
   return status >= 500 && status < 600;
 }
@@ -58,14 +68,38 @@ function sleep(ms: number): Promise<void> {
 // triggered by opening an activity, not by a page refresh. Cleared on server
 // restart, which is fine. The dashboard render-path responses use the durable
 // DB-backed cache below instead (dbCached) so a plain reload never hits Strava.
+//
+// Bounded: expired entries are dropped on write, and past API_CACHE_MAX_ENTRIES
+// the oldest insertions go first (a Map iterates in insertion order), so a
+// long-lived process opening many activities cannot grow this without limit.
 const apiCache = new Map<string, { data: unknown; expires: number }>();
+const API_CACHE_MAX_ENTRIES = 500;
+
+function evictApiCache(now: number): void {
+  for (const [key, entry] of apiCache) {
+    if (entry.expires <= now) apiCache.delete(key);
+  }
+  while (apiCache.size >= API_CACHE_MAX_ENTRIES) {
+    const oldest = apiCache.keys().next().value;
+    if (oldest === undefined) break;
+    apiCache.delete(oldest);
+  }
+}
 
 async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = apiCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.data as T;
+  if (hit) apiCache.delete(key);
   const data = await fn();
-  apiCache.set(key, { data, expires: Date.now() + ttlMs });
+  const now = Date.now();
+  evictApiCache(now);
+  apiCache.set(key, { data, expires: now + ttlMs });
   return data;
+}
+
+/** Entries currently held by the per-activity cache. For tests. */
+export function apiCacheSize(): number {
+  return apiCache.size;
 }
 
 // Durable, persistent-until-invalidated cache for the dashboard render path.
@@ -259,6 +293,7 @@ export async function exchangeCodeForTokens(code: string): Promise<StravaTokens>
       code,
       grant_type: "authorization_code",
     }),
+    signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -282,8 +317,11 @@ async function stravaFetch<T>(
   userId: string,
   path: string,
   params?: Record<string, string>,
+  // A paginated walk resolves the token once and hands it to every page, so
+  // N concurrent pages do not each read (and possibly refresh) the token row.
+  accessToken?: string,
 ): Promise<T> {
-  const token = await getValidAccessToken(userId);
+  const token = accessToken ?? (await getValidAccessToken(userId));
   // The dev-only test athlete (see strava-mock.ts) never reaches Strava.
   if (isMockAccessToken(token)) return mockStravaResponse(path, params) as T;
   const url = new URL(`${STRAVA_API}${path}`);
@@ -301,6 +339,9 @@ async function stravaFetch<T>(
       res = await fetch(url.toString(), {
         headers: { Authorization: `Bearer ${token}` },
         next: { revalidate: 0 },
+        // A timeout lands in the catch below and is retried like any other
+        // network failure.
+        signal: AbortSignal.timeout(STRAVA_TIMEOUT_MS),
       });
     } catch (err) {
       // DNS/TCP/TLS failure — no response at all. Worth another try.
@@ -375,14 +416,20 @@ async function getActivities(
   userId: string,
   page = 1,
   perPage = 50,
-  after?: number
+  after?: number,
+  accessToken?: string,
 ): Promise<StravaActivity[]> {
   const params: Record<string, string> = {
     page: String(page),
     per_page: String(perPage),
   };
   if (after) params.after = String(after);
-  const raw = await stravaFetch<StravaActivity[]>(userId, "/athlete/activities", params);
+  const raw = await stravaFetch<StravaActivity[]>(
+    userId,
+    "/athlete/activities",
+    params,
+    accessToken,
+  );
   return raw.map(toStravaActivity);
 }
 
@@ -514,9 +561,14 @@ async function fetchActivitiesLive(
   userId: string,
   weeks: number,
 ): Promise<StravaActivity[]> {
+  if (!Number.isFinite(weeks) || weeks <= 0) {
+    throw new Error(`invalid activities window: ${weeks} weeks`);
+  }
   const afterEpoch = Math.floor(Date.now() / 1000) - weeks * 7 * 24 * 3600;
   const all: StravaActivity[] = [];
   let nextPage = 1;
+  // One token for the whole walk (see stravaFetch).
+  const token = await getValidAccessToken(userId);
 
   // Pages are fetched in concurrent windows rather than one at a time. Strava
   // gives no total count, so the old loop could not know it needed page 2 until
@@ -527,10 +579,11 @@ async function fetchActivitiesLive(
   // A window of PAGE_WINDOW requests costs at most PAGE_WINDOW-1 wasted empty
   // pages at the end, which is cheap against Strava's 100-reads/15-min budget
   // and buys back three quarters of the wait.
-  for (;;) {
+  while (nextPage <= MAX_PAGES) {
+    const windowSize = Math.min(PAGE_WINDOW, MAX_PAGES - nextPage + 1);
     const batches = await Promise.all(
-      Array.from({ length: PAGE_WINDOW }, (_, i) =>
-        getActivities(userId, nextPage + i, PAGE_SIZE, afterEpoch),
+      Array.from({ length: windowSize }, (_, i) =>
+        getActivities(userId, nextPage + i, PAGE_SIZE, afterEpoch, token),
       ),
     );
     for (const batch of batches) all.push(...batch);
@@ -539,7 +592,10 @@ async function fetchActivitiesLive(
     // every batch (not just the final one) stops us issuing another window
     // when the end landed mid-window.
     if (batches.some((b) => b.length < PAGE_SIZE)) break;
-    nextPage += PAGE_WINDOW;
+    nextPage += windowSize;
+    if (nextPage > MAX_PAGES) {
+      log.warn("activities walk hit the page cap", { userId, weeks, maxPages: MAX_PAGES });
+    }
   }
 
   // Concurrent pages can overlap if the athlete uploads mid-fetch: the new
@@ -565,9 +621,11 @@ async function fetchActivitiesLive(
  */
 export type SyncState = "fresh" | "refreshing" | "unreachable";
 
-// One refresh per athlete at a time. Two tabs, or a login landing at the same
-// moment as the daily sync, would otherwise each start a full four-page walk
-// and race to write the same row.
+// One refresh per athlete at a time. Two tabs, a login landing at the same
+// moment as the daily sync, or a manual Sync pressed mid-refresh would
+// otherwise each start a full four-page walk and race to write the same row.
+// The stored promise rejects when the refresh fails; background callers
+// swallow that, the manual Sync surfaces it.
 const inFlightRefresh = new Map<number, Promise<void>>();
 
 // Best-effort, in-memory: whether the most recent background refresh failed.
@@ -576,10 +634,14 @@ const inFlightRefresh = new Map<number, Promise<void>>();
 const lastRefreshFailed = new Set<number>();
 
 /**
- * Start (or join) this athlete's background refresh. Never rejects: a failure
- * here must not surface as an unhandled rejection in whatever scheduled it.
+ * Start (or join) this athlete's refresh and wait for it. Rejects when the
+ * refresh fails, with the cache left intact (see refreshActivitiesCache).
+ *
+ * This is the path for a caller that must show the result — the dashboard's
+ * Sync button — so pressing it while a background refresh is already running
+ * waits on that one instead of starting a second walk.
  */
-function startBackgroundRefresh(
+export function refreshActivitiesDeduped(
   identity: StravaIdentity,
   weeks: number,
 ): Promise<void> {
@@ -591,20 +653,35 @@ function startBackgroundRefresh(
     try {
       await refreshActivitiesCache(identity, weeks);
       lastRefreshFailed.delete(athleteId);
-      log.info("background sync complete", { athleteId });
+      log.info("activities sync complete", { athleteId });
     } catch (err) {
       lastRefreshFailed.add(athleteId);
-      log.warn("background sync failed, cache left intact", {
+      log.warn("activities sync failed, cache left intact", {
         athleteId,
         error: err instanceof Error ? err.message : String(err),
       });
+      throw err;
     } finally {
       inFlightRefresh.delete(athleteId);
     }
   })();
+  // Mark the rejection handled: a background refresh nobody awaits must not
+  // surface as an unhandled rejection. Awaiting callers still see the throw.
+  work.catch(() => {});
 
   inFlightRefresh.set(athleteId, work);
   return work;
+}
+
+/**
+ * Start (or join) this athlete's background refresh. Never rejects: a failure
+ * here must not surface as an unhandled rejection in whatever scheduled it.
+ */
+function startBackgroundRefresh(
+  identity: StravaIdentity,
+  weeks: number,
+): Promise<void> {
+  return refreshActivitiesDeduped(identity, weeks).catch(() => {});
 }
 
 /**
@@ -629,7 +706,7 @@ export function refreshAfterResponse(
 /** The refresh currently running for this athlete, if any. Lets tests await
  *  the background work instead of sleeping on it. */
 export function pendingRefresh(athleteId: number): Promise<void> | undefined {
-  return inFlightRefresh.get(athleteId);
+  return inFlightRefresh.get(athleteId)?.catch(() => {});
 }
 
 /**

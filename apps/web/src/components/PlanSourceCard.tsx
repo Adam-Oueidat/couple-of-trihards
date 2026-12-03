@@ -177,7 +177,7 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
       <button
         type="button"
         onClick={onCreate}
-        className="px-4 py-2 rounded-[10px] bg-orange-500 text-[var(--accent-fg)] hover:bg-orange-400 text-sm font-semibold transition-colors cursor-pointer"
+        className="px-4 py-2 rounded-[10px] bg-orange-500 text-accent-fg hover:bg-orange-400 text-sm font-semibold transition-colors cursor-pointer"
       >
         Create with coach
       </button>

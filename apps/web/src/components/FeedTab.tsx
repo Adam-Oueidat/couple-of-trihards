@@ -22,6 +22,7 @@ import { NextUpTab } from "./NextUpTab";
 import { GoalsCard } from "./GoalsCard";
 import { FITNESS_KEY } from "./FitnessProfile";
 import { readForm, TONE_VAR, gaugePercent } from "./OverviewHero";
+import { formatActivityDistance, formatMetres, formatSwimMetres } from "./distance";
 
 // Opened from a feed card; carries three recharts charts, so it loads on click.
 const ActivityDetailModal = dynamic(
@@ -59,6 +60,10 @@ const DISCIPLINE: Record<Discipline, { label: string; color: string }> = {
 };
 
 const DAY_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short" });
+// "Week of Nov 30": the same name the Recap and Overview give a week. The ISO
+// number rides along as a quiet secondary label for athletes whose plans count
+// weeks that way.
+const WEEK_OF_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const WEEKDAY_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric" });
 
 function shiftDate(date: string, days: number): string {
@@ -92,10 +97,6 @@ function verdictOf(text: string): string {
   return raw.replace(/\*\*|__|`|^#+\s*/gm, "").replace(/\s+/g, " ").trim();
 }
 
-function distanceLabel(a: StravaActivity): string {
-  if (getDiscipline(a) === "swim") return `${a.distance.toFixed(0)} m`;
-  return `${(a.distance / 1000).toFixed(1)} km`;
-}
 
 export function FeedTab({
   activities,
@@ -139,7 +140,6 @@ export function FeedTab({
           currentWeek={currentWeek}
           weeklyVolume={weeklyVolume}
           planned={plannedKmForWeek(plan, currentWeek.weekStart, overrides)}
-          today={today}
         />
 
         <NextUpTab context={loadContext(trainingLoad)} />
@@ -234,6 +234,21 @@ const TRIAD: Array<{
   { discipline: "run", km: (w) => w.run, digits: 1, time: (w) => w.runTime },
 ];
 
+/**
+ * "12.4 / 20.0 km", or for a swim "1,812 / 2,500 m": swims read in metres
+ * everywhere, matching the activity cards and list.
+ */
+function stripLabel(d: (typeof TRIAD)[number], week: WeeklyVolume, plannedKm: number | null): string {
+  const doneKm = d.km(week);
+  if (d.discipline === "swim") {
+    const done = formatSwimMetres(doneKm * 1000);
+    return plannedKm === null ? done : `${formatMetres(doneKm * 1000)} / ${formatSwimMetres(plannedKm * 1000)}`;
+  }
+  return plannedKm === null
+    ? `${doneKm.toFixed(d.digits)} km`
+    : `${doneKm.toFixed(d.digits)} / ${plannedKm.toFixed(d.digits)} km`;
+}
+
 /** "run", "swim and run", "swim, ride and run". */
 function listLegs(legs: TriLeg[]): string {
   return legs.length > 1 ? `${legs.slice(0, -1).join(", ")} and ${legs[legs.length - 1]}` : legs[0];
@@ -249,13 +264,11 @@ function WeekStrip({
   currentWeek,
   weeklyVolume,
   planned,
-  today,
 }: {
   currentWeek: WeeklyVolume;
   weeklyVolume: WeeklyVolume[];
   /** Planned km per discipline this week, overrides applied. */
   planned: Partial<Record<TriLeg, number>>;
-  today: string;
 }) {
   const prior = weeklyVolume.filter((w) => w.weekStart < currentWeek.weekStart).slice(-4);
   const avg = (fn: (w: WeeklyVolume) => number) =>
@@ -268,11 +281,13 @@ function WeekStrip({
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-4xl font-bold uppercase leading-none tracking-wide text-white">
-          Week {isoWeek(today)}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="font-display text-3xl font-bold uppercase leading-none tracking-wide text-white whitespace-nowrap sm:text-4xl">
+          Week of {WEEK_OF_FMT.format(new Date(`${currentWeek.weekStart}T00:00:00`))}
         </h2>
-        <span className="font-data text-[12px] text-gray-500">
+        <span className="font-data text-[12px] text-gray-500 whitespace-nowrap">
+          <abbr title="ISO week number" className="no-underline">W{isoWeek(currentWeek.weekStart)}</abbr>
+          {" · "}
           {formatDuration(total)} so far
         </span>
       </div>
@@ -303,9 +318,7 @@ function WeekStrip({
         {TRIAD.map((d) => (
           <span key={d.discipline} className="inline-flex items-center gap-1.5" style={{ color: DISCIPLINE[d.discipline].color }}>
             <span className="h-2 w-2 rounded-full" style={{ background: DISCIPLINE[d.discipline].color }} />
-            {target(d.discipline)
-              ? `${d.km(currentWeek).toFixed(d.digits)} / ${planned[d.discipline]!.toFixed(d.digits)} km`
-              : `${d.km(currentWeek).toFixed(d.digits)} km`}
+            {stripLabel(d, currentWeek, target(d.discipline) ? planned[d.discipline]! : null)}
           </span>
         ))}
         {(onPlan.length > 0 || onAverage) && (
@@ -342,7 +355,7 @@ function ActivityCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`block w-full cursor-pointer rounded-[14px] border p-5 text-left transition-colors ${
+      className={`block w-full cursor-pointer rounded-[14px] border p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
         race
           ? "border-orange-500/35 bg-gradient-to-br from-orange-500/10 to-gray-900 to-70% hover:border-orange-500/60"
           : "border-gray-800 bg-gray-900 hover:border-gray-700"
@@ -352,11 +365,11 @@ function ActivityCard({
         <Tag color={cfg.color}>{cfg.label}</Tag>
         {race && <Tag color="var(--accent)">Race</Tag>}
       </div>
-      <h3 className="mt-2.5 font-display text-xl font-semibold uppercase leading-tight tracking-wide text-white">
+      <h3 className="mt-2.5 text-lg font-medium leading-snug text-white">
         {activity.name}
       </h3>
       <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 font-data text-[13px] text-gray-400">
-        {activity.distance > 0 && <span>{distanceLabel(activity)}</span>}
+        {activity.distance > 0 && <span>{formatActivityDistance(activity)}</span>}
         <span>{formatDuration(activity.moving_time / 60)}</span>
         {activity.distance > 0 && <span>{formatPace(activity)}</span>}
         {activity.average_heartrate != null && <span>{activity.average_heartrate.toFixed(0)} bpm</span>}

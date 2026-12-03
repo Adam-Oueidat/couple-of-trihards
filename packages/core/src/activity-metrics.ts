@@ -213,6 +213,12 @@ const MIN_DRIFT_SECONDS = 20 * 60;
  * Positive means the second half cost more heartbeats for the same output.
  * The caller decides whether the effort was steady enough for this to mean
  * anything; an interval session drifts by construction.
+ *
+ * Deliberately not shared with aerobicDecoupling (quality.ts), which answers
+ * the same question for runs: that one skips samples with no speed (a stop
+ * is not running) and drops heart rate under 90, while this keeps zero-watt
+ * samples (coasting is part of what the ride cost) and drops under 60. Both
+ * are pinned by tests; merging them would change one sport's numbers.
  */
 export function outputHrDrift(output: number[], hr: number[]): number | null {
   const n = Math.min(output.length, hr.length);

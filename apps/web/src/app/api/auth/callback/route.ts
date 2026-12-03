@@ -131,7 +131,14 @@ export async function GET(request: NextRequest) {
       // wait. The cached rows stay readable throughout, so the dashboard
       // renders instantly from them and picks up the new data on the next
       // render. Deduplicated against the dashboard's own daily sync.
-      refreshAfterResponse(resolved, TRAINING_HISTORY_WEEKS);
+      //
+      // Only for licensed athletes: an unlicensed one lands on /activate and
+      // cannot see the dashboard, so a 52-week walk on their behalf would only
+      // spend Strava budget. Their first dashboard render after activating
+      // fetches on demand.
+      if (resolved.license) {
+        refreshAfterResponse(resolved, TRAINING_HISTORY_WEEKS);
+      }
     }
     const destination = resolved?.license ? "/dashboard" : "/activate";
     log.info("web sign-in", {

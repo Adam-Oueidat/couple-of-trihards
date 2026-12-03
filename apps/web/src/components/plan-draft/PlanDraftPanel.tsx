@@ -118,7 +118,7 @@ export function PlanDraftPanel({
         <p className="font-data text-[11px] uppercase tracking-[0.14em] text-[var(--err)]">Draft · not built</p>
         <p className="mt-2 text-sm text-gray-300">{draft.error ?? "The coach couldn't build this plan."}</p>
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] hover:bg-orange-400 disabled:opacity-50">
+          <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:opacity-50">
             Try again
           </button>
         </div>
@@ -177,7 +177,7 @@ function DraftPreview({
           <button type="button" onClick={() => act("discard")} disabled={busy !== null} className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:border-gray-600 disabled:opacity-50">
             {busy === "discard" ? "…" : "Start over"}
           </button>
-          <button type="button" onClick={() => act("save")} disabled={busy !== null || draft.status !== "ready"} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
+          <button type="button" onClick={() => act("save")} disabled={busy !== null || draft.status !== "ready"} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
             {busy === "save" ? "Saving…" : "Save as my plan"}
           </button>
         </div>
@@ -202,7 +202,7 @@ function DraftPreview({
             {phases.map((p, i) => (
               <div
                 key={`${p.name}-${i}`}
-                className="min-w-0 truncate rounded-[6px] px-2 py-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-fg)]"
+                className="min-w-0 truncate rounded-[6px] px-2 py-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-accent-fg"
                 style={{ flex: p.weeks, background: `color-mix(in srgb, var(--accent) ${40 + Math.round((i / Math.max(phases.length - 1, 1)) * 60)}%, var(--card))` }}
                 title={`${p.name}: ${p.weeks} week${p.weeks === 1 ? "" : "s"} from ${fmt(p.startDate)}`}
               >
@@ -666,7 +666,7 @@ function RevisePanel({
 
       {feedback && (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-orange-500 px-3.5 py-2.5 text-sm font-medium text-[var(--accent-fg)]">
+          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-orange-500 px-3.5 py-2.5 text-sm font-medium text-accent-fg">
             {feedback}
             {(revision?.insisted ?? draft.insist) && (
               <span className="block text-[12px] font-normal opacity-80">Do it as I asked</span>
@@ -735,7 +735,7 @@ function RevisePanel({
               placeholder="What would you change? Your coach will say what it thinks, then rework only the weeks that change."
               className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
             />
-            <button type="submit" disabled={busy !== null || !text.trim()} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
+            <button type="submit" disabled={busy !== null || !text.trim()} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
               {busy === "revise" ? "…" : "Ask"}
             </button>
           </form>
