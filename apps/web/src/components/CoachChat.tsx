@@ -1,25 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
+import { Composer } from "./coach-chat/Composer";
+import { EmptyState } from "./coach-chat/EmptyState";
+import { Message } from "./coach-chat/Message";
+import {
+  type ChatMessage,
+  type Role,
+  fromHistory,
+  isSameLocalDay,
+  nextId,
+  plainText,
+  prepareRetry,
+  settleTurn,
+  updateMessage,
+} from "./coach-chat/thread";
+import { useStickToBottom } from "./coach-chat/useStickToBottom";
 
 interface ChatHistory {
   conversationId?: string | null;
   lastMessageAt?: number | null;
-  messages?: ChatMessage[];
+  messages?: { role: Role; content: string }[];
 }
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-const SUGGESTIONS = [
-  "How balanced is my training across the three disciplines?",
-  "Am I at risk of overtraining right now?",
-  "How should I structure next week based on my current form?",
-];
 
 // The athlete's local calendar date (YYYY-MM-DD). Sent with each turn so the
 // coach anchors on the user's real timezone instead of the server's UTC clock.
@@ -48,17 +52,33 @@ interface Props {
    */
   queued?: { id: number; text: string } | null;
   onClose?: () => void;
+  /** True while the panel is visible. The panel stays mounted when closed. */
+  open?: boolean;
+  /** Starter questions for the empty state. Falls back to built-in ones. */
+  suggestions?: string[];
 }
 
-export function CoachChat({ queued = null, onClose }: Props = {}) {
+export function CoachChat({ queued = null, onClose, open = true, suggestions }: Props = {}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   // The active conversation id is only sent with requests, never rendered — a
   // ref avoids re-rendering the whole chat each time it changes.
   const conversationIdRef = useRef<string | null>(null);
+  // Set on the first send, before the response (and its conversation id)
+  // arrives, so late history can never overwrite a turn already on screen.
+  const startedRef = useRef(false);
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [streaming, setStreaming] = useState(false);
+  // Mirrors `streaming` for callbacks that must not be recreated per render.
+  const streamingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  // Text for the visually hidden status region: "thinking", then the finished
+  // reply once, instead of the log reading out every streamed chunk.
+  const [announcement, setAnnouncement] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { scrollRef, contentRef, showJump, pin, jumpToLatest } = useStickToBottom<
+    HTMLDivElement,
+    HTMLDivElement
+  >();
 
   // History is read through SWR rather than an effect. The old effect awaited
   // twice and then called setMessages with no cancellation flag and no cleanup,
@@ -77,15 +97,11 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
     // one-time hydration, not derived state. Doing it in an effect would also
     // be a setState-in-effect cascade.
     onSuccess: (data) => {
-      const sameDay =
-        typeof data.lastMessageAt === "number" &&
-        new Date(data.lastMessageAt * 1000).toDateString() ===
-          new Date().toDateString();
-      if (!sameDay || !data.conversationId) return;
+      if (!isSameLocalDay(data.lastMessageAt, new Date()) || !data.conversationId) return;
       // Never clobber a thread the athlete has already started typing into.
-      if (conversationIdRef.current !== null) return;
+      if (conversationIdRef.current !== null || startedRef.current) return;
       conversationIdRef.current = data.conversationId;
-      if (Array.isArray(data.messages)) setMessages(data.messages);
+      if (Array.isArray(data.messages)) setMessages(fromHistory(data.messages));
     },
     // Best-effort: the athlete can still chat without history.
     onError: () => {},
@@ -93,98 +109,168 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
 
   // Begin a fresh thread. Non-destructive: the old conversation stays in the DB
   // and gets summarized server-side when the next message opens a new thread.
+  // A draft in the composer is kept: it is likely the new thread's question.
   function clearChat() {
-    if (loading) return;
+    if (streaming) return;
     conversationIdRef.current = null;
     setMessages([]);
-    setError(null);
-    setInput("");
+    setAnnouncement("");
   }
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  // `send` reads only refs and stable setters, so it is stable itself: the
+  // memoised messages get a stable onRetry, and the queued effect below can
+  // list it as a dependency.
+  const send = useCallback(
+    async (text: string) => {
+      const content = text.trim();
+      if (!content || streamingRef.current) return;
 
-  // Waits for today's history first: sending before it lands would start a
-  // second conversation and then have the history overwrite the reply.
-  const sentQueuedRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!queued || historyLoading || sentQueuedRef.current === queued.id) return;
-    sentQueuedRef.current = queued.id;
-    void send(queued.text);
-    // send is recreated every render; the ref above is what keeps this to one
-    // send per queued id.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queued, historyLoading]);
+      startedRef.current = true;
+      streamingRef.current = true;
+      setStreaming(true);
+      const userId = nextId();
+      const replyId = nextId();
+      // Sending always brings the newest turn into view, even if the athlete
+      // had scrolled up to read.
+      pin();
+      setMessages((prev) => [
+        ...prev,
+        { id: userId, role: "user", content, status: "sending" },
+        { id: replyId, role: "assistant", content: "", status: "sending", replyTo: userId },
+      ]);
+      setAnnouncement("Your coach is thinking");
 
-  async function send(text: string) {
-    const content = text.trim();
-    if (!content || loading) return;
-
-    setError(null);
-    setInput("");
-    const history = [...messages, { role: "user" as const, content }];
-    setMessages([...history, { role: "assistant", content: "" }]);
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: [{ role: "user", content }],
-          conversationId: conversationIdRef.current,
-          today: localToday(),
-          timezone: localTimeZone(),
-        }),
-      });
-
-      if (!res.ok || !res.body) {
-        throw new Error(`Request failed (${res.status})`);
-      }
-
-      const newConvId = res.headers.get("X-Conversation-Id");
-      if (newConvId && newConvId !== conversationIdRef.current) {
-        conversationIdRef.current = newConvId;
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
+      const controller = new AbortController();
+      abortRef.current = controller;
       let assistantText = "";
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        assistantText += decoder.decode(value, { stream: true });
-        setMessages([
-          ...history,
-          { role: "assistant", content: assistantText },
-        ]);
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: [{ role: "user", content }],
+            conversationId: conversationIdRef.current,
+            today: localToday(),
+            timezone: localTimeZone(),
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          throw new Error(`Request failed (${res.status})`);
+        }
+
+        const newConvId = res.headers.get("X-Conversation-Id");
+        if (newConvId && newConvId !== conversationIdRef.current) {
+          conversationIdRef.current = newConvId;
+        }
+        setMessages((prev) => updateMessage(prev, userId, { status: "done" }));
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          assistantText += decoder.decode(value, { stream: true });
+          const snapshot = assistantText;
+          setMessages((prev) => updateMessage(prev, replyId, { content: snapshot }));
+        }
+        assistantText += decoder.decode();
+
+        if (assistantText) {
+          const finalText = assistantText;
+          setMessages((prev) =>
+            updateMessage(prev, replyId, { content: finalText, status: "done" }),
+          );
+          setAnnouncement(`Coach replied: ${plainText(finalText)}`);
+        } else {
+          // An empty body is a reply that never came.
+          setMessages((prev) => settleTurn(prev, userId, replyId, "", "failed"));
+          setAnnouncement("");
+        }
+      } catch (err) {
+        // Stop is not a failure: keep what streamed and say nothing alarming.
+        const stopped = controller.signal.aborted;
+        if (!stopped) console.error(err);
+        const partial = assistantText;
+        setMessages((prev) =>
+          settleTurn(prev, userId, replyId, partial, stopped ? "stopped" : "failed"),
+        );
+        setAnnouncement(stopped ? "Stopped" : "");
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+        streamingRef.current = false;
+        setStreaming(false);
       }
-    } catch (err) {
-      console.error(err);
-      setError("Something went wrong. Please try again.");
-      setMessages(history);
-    } finally {
-      setLoading(false);
-    }
+    },
+    [pin],
+  );
+
+  function stop() {
+    abortRef.current?.abort();
   }
 
+  // Never leave a request streaming into an unmounted panel.
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  // The latest thread for `retry`, which must stay stable for the memoised
+  // rows and so cannot close over `messages`.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const retry = useCallback(
+    (id: string) => {
+      if (streamingRef.current) return;
+      const plan = prepareRetry(messagesRef.current, id);
+      if (!plan) return;
+      // Drop the failed turn, then resend: `send` appends it again at the end,
+      // which is where the failed one already was. Both updates batch in order.
+      setMessages(plan.messages);
+      void send(plan.text);
+    },
+    [send],
+  );
+
+  // Waits for today's history first: sending before it lands would start a
+  // second conversation and then have the history overwrite the reply. Also
+  // waits out a reply already streaming, rather than dropping the question.
+  const sentQueuedRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!queued || historyLoading || streaming || sentQueuedRef.current === queued.id) return;
+    sentQueuedRef.current = queued.id;
+    void send(queued.text);
+  }, [queued, historyLoading, streaming, send]);
+
+  // Focus the composer each time the panel opens, but only with a mouse or
+  // trackpad: on a touch screen focusing pops the keyboard over the thread
+  // before the athlete has asked for it.
+  useEffect(() => {
+    if (!open) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    textareaRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  const showEmpty = messages.length === 0 && !historyLoading;
+
   return (
-    <div className="flex flex-col h-full bg-gray-900 border border-gray-700 rounded-2xl overflow-hidden">
-      <div className="px-5 py-3 border-b border-gray-700 flex items-center justify-between gap-3">
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-700 bg-gray-900">
+      <div className="flex items-center justify-between gap-3 border-b border-gray-700 py-3 pr-3 pl-5">
         <div className="min-w-0">
           <h2 className="text-base font-medium text-white">Coach</h2>
-          <p className="text-gray-500 text-xs mt-0.5">
+          <p className="mt-0.5 text-xs text-gray-500">
             Grounded in your last 12 months of Strava data
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1">
           {messages.length > 0 && (
             <button
               type="button"
               onClick={clearChat}
-              disabled={loading}
+              disabled={streaming}
               className="btn btn-secondary btn-sm"
             >
               New chat
@@ -195,86 +281,84 @@ export function CoachChat({ queued = null, onClose }: Props = {}) {
               type="button"
               onClick={onClose}
               aria-label="Close coach"
-              className="btn btn-quiet btn-sm"
+              className="btn btn-quiet btn-sm w-8 p-0"
             >
-              Close
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
             </button>
           )}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-4">
-        {messages.length === 0 && (
-          <div className="h-full flex flex-col items-center justify-center gap-3">
-            <p className="text-gray-500 text-sm">Ask anything about your training</p>
-            <div className="flex flex-col gap-2 w-full max-w-md">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  onClick={() => send(s)}
-                  className="text-left text-sm text-gray-300 bg-gray-800 border border-gray-700 hover:border-gray-600 hover:text-white rounded-lg px-4 py-2.5 transition-colors cursor-pointer"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label="Conversation with your coach"
+          className="h-full overflow-y-auto overscroll-contain"
+        >
+          {/* min-h-full + justify-end keeps a short thread (and the empty
+              state) resting just above the composer. */}
+          <div ref={contentRef} className="flex min-h-full flex-col justify-end gap-4 p-5">
+            {showEmpty && <EmptyState suggestions={suggestions} onPick={send} />}
+            {messages.map((m) => (
+              <Message key={m.id} message={m} onRetry={retry} />
+            ))}
           </div>
-        )}
+        </div>
 
-        {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+        {showJump && (
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            className="btn btn-secondary btn-sm absolute bottom-3 left-1/2 -translate-x-1/2 shadow-sm shadow-black/10"
           >
-            <div
-              className={`max-w-[80%] rounded-xl px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
-                m.role === "user"
-                  ? "bg-gray-800 text-gray-100"
-                  : "text-gray-200 border border-gray-700"
-              }`}
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
             >
-              {m.content || (
-                <span className="inline-flex gap-1">
-                  <span className="animate-pulse">●</span>
-                  <span className="animate-pulse [animation-delay:150ms]">●</span>
-                  <span className="animate-pulse [animation-delay:300ms]">●</span>
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-        <div ref={bottomRef} />
+              <path d="M8 3v10M4 9l4 4 4-4" />
+            </svg>
+            Jump to latest
+          </button>
+        )}
       </div>
 
-      {error && (
-        <p className="px-5 py-2 text-red-400 text-xs border-t border-gray-700">
-          {error}
-        </p>
-      )}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
+      <Composer
+        value={input}
+        onChange={setInput}
+        onSubmit={() => {
+          const text = input;
+          setInput("");
+          void send(text);
         }}
-        className="flex gap-2 p-4 border-t border-gray-700"
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          aria-label="Message to your coach"
-          placeholder="Ask your coach"
-          className="h-9 min-w-0 flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 text-sm text-white placeholder-gray-500 transition-colors focus:outline-none focus:border-orange-500"
-        />
-        <button
-          type="submit"
-          disabled={loading || !input.trim()}
-          className="btn btn-primary"
-        >
-          Send
-        </button>
-      </form>
+        onStop={stop}
+        streaming={streaming}
+        textareaRef={textareaRef}
+      />
     </div>
   );
 }

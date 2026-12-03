@@ -39,6 +39,8 @@ import {
   recapOf,
   saveMessage,
 } from "@/lib/chat";
+import { devMockEnabled } from "@/lib/strava-mock";
+import { planMockReply } from "@/lib/coach-mock";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -185,6 +187,12 @@ export async function POST(request: NextRequest) {
     typeof body.timezone === "string" ? body.timezone : undefined;
   const today = resolveToday(clientToday, activities, clientTimezone);
 
+  // `pnpm dev:mock` without an API key: answer from the canned mock coach
+  // instead of failing every turn. devMockEnabled() is false outside `next dev`
+  // and against any remote database, so this can never run in production; with
+  // a key set, mock mode talks to the real coach as before.
+  const mockCoach = devMockEnabled() && !process.env.ANTHROPIC_API_KEY;
+
   // When was the athlete last in any conversation? Read it before we touch the
   // DB so newly-logged activities can be flagged "new since we last spoke".
   const sinceTs = await lastInteractionTs(userId);
@@ -207,7 +215,8 @@ export async function POST(request: NextRequest) {
     // Leaving a thread (cleared, or a new day): summarize it for memory, then
     // start fresh. Best-effort — never let summarization block the chat.
     const leaving = requested ?? (await getLatestConversation(userId));
-    if (leaving && !recapOf(leaving.summary)) {
+    // The recap is written by the Anthropic API, so the mock coach skips it.
+    if (leaving && !recapOf(leaving.summary) && !mockCoach) {
       await summarizeAndStore(
         userId,
         leaving,
@@ -223,6 +232,15 @@ export async function POST(request: NextRequest) {
     newConversation: requested === null || isStale,
     messageLen: body.messages[body.messages.length - 1].content.length,
   });
+
+  if (mockCoach) {
+    return mockCoachTurn(
+      request,
+      userId,
+      conversationId,
+      body.messages[body.messages.length - 1].content,
+    );
+  }
 
   // Pass the already-resolved date, not the raw client one: it is the same
   // value the get_current_datetime tool will report, so the "Today is ..." line
@@ -487,6 +505,15 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  return streamedReply(readable, conversationId);
+}
+
+// The one wire format for a chat turn, real or mock: a plain-text streamed body
+// and the conversation id in a header.
+function streamedReply(
+  readable: ReadableStream<Uint8Array>,
+  conversationId: string,
+): Response {
   return new Response(readable, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
@@ -494,4 +521,80 @@ export async function POST(request: NextRequest) {
       "X-Conversation-Id": conversationId,
     },
   });
+}
+
+/** Resolves after `ms`, or as soon as `signal` aborts. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done, { once: true });
+  });
+}
+
+// A chat turn answered by the canned coach in lib/coach-mock.ts. It runs no
+// tools and writes nothing but the two chat rows a real turn writes: the
+// athlete's message, then the assistant reply as a single text block (the shape
+// the real loop stores), so /api/chat/history shows the exchange after a
+// reload. Like the real path, a stream that fails or is aborted stores no reply.
+async function mockCoachTurn(
+  request: NextRequest,
+  userId: string,
+  conversationId: string,
+  message: string,
+): Promise<Response> {
+  const plan = planMockReply(message);
+  if (plan.triggers.error) {
+    log.info("mock coach failed on request", { userId, conversationId });
+    return new Response(
+      JSON.stringify({ error: "Mock coach: simulated failure (/error)" }),
+      { status: 500 },
+    );
+  }
+
+  await saveMessage(userId, conversationId, "user", message);
+
+  const encoder = new TextEncoder();
+  // Stop on either signal: the request's abort, or the body being cancelled.
+  const stop = new AbortController();
+  request.signal.addEventListener("abort", () => stop.abort(), { once: true });
+
+  const readable = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for (let i = 0; i < plan.chunks.length; i++) {
+          await pause(i === 0 ? plan.firstDelayMs : plan.chunkDelayMs, stop.signal);
+          if (stop.signal.aborted) return;
+          if (plan.failAfterChunks !== null && i >= plan.failAfterChunks) {
+            throw new Error("Mock coach: simulated stream failure (/cutoff)");
+          }
+          controller.enqueue(encoder.encode(plan.chunks[i]));
+        }
+        await saveMessage(userId, conversationId, "assistant", [
+          { type: "text", text: plan.reply },
+        ]);
+        log.info("mock coach answered", {
+          userId,
+          conversationId,
+          reply: plan.replyId,
+          chars: plan.reply.length,
+          slow: plan.triggers.slow,
+        });
+        controller.close();
+      } catch (err) {
+        log.error("chat stream failed", err);
+        controller.error(err);
+      }
+    },
+    cancel() {
+      stop.abort();
+    },
+  });
+
+  return streamedReply(readable, conversationId);
 }

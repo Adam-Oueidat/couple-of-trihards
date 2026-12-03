@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import type { PlanOverrideMap } from "@trihards/core";
 import type { CustomWorkout } from "@/lib/workouts";
 import { mutate } from "swr";
 import { usePlanEdits } from "./usePlanEdits";
+import { coachSuggestions } from "@/lib/coach-suggestions";
 
 // recharts pulls in d3-scale/d3-shape/victory-vendor and roughly doubles the
 // dashboard's first-load JS. Loading it on demand keeps it out of the initial
@@ -280,11 +281,85 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
     document.title = tab === "feed" ? "TriLog" : `${TAB_TITLES[tab]} · TriLog`;
   }, [tab]);
 
-  function openCoach(text?: string) {
+  // Where focus goes back to when the panel closes: the sidebar item, the ask
+  // bar or the phone Coach tab, whichever opened it. Passed in rather than read
+  // from document.activeElement because Safari does not focus a clicked button.
+  const coachReturnFocus = useRef<HTMLElement | null>(null);
+  const coachPanelRef = useRef<HTMLDivElement>(null);
+  const askInputRef = useRef<HTMLInputElement>(null);
+
+  function openCoach(text?: string, from?: HTMLElement | null) {
+    if (!coachOpen) {
+      coachReturnFocus.current =
+        from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
     setCoachMounted(true);
     setCoachOpen(true);
     if (text) setQueued({ id: Date.now(), text });
   }
+
+  // Closing hands focus back to the opener, but only when it was inside the
+  // panel (now inert) or nowhere: an athlete who has already clicked into the
+  // page behind the desktop panel keeps their place.
+  const coachWasOpen = useRef(false);
+  useEffect(() => {
+    if (coachWasOpen.current && !coachOpen) {
+      const active = document.activeElement;
+      const target = coachReturnFocus.current;
+      if (
+        target?.isConnected &&
+        (!active || active === document.body || coachPanelRef.current?.contains(active))
+      ) {
+        target.focus({ preventScroll: true });
+      }
+      coachReturnFocus.current = null;
+    }
+    coachWasOpen.current = coachOpen;
+  }, [coachOpen]);
+
+  // Esc closes the panel from inside it, or from nowhere in particular. Focus
+  // elsewhere on the page (a dialog, a field) keeps Esc for itself.
+  useEffect(() => {
+    if (!coachOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (!active || active === document.body || coachPanelRef.current?.contains(active)) {
+        setCoachOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [coachOpen]);
+
+  // Below sm the panel is a full-screen sheet, so the page behind must not
+  // scroll under it. From sm up it is a side panel and the page stays usable.
+  useEffect(() => {
+    if (!coachOpen) return;
+    const phone = window.matchMedia("(max-width: 639.98px)");
+    const body = document.body;
+    const previous = body.style.overflow;
+    const apply = () => {
+      body.style.overflow = phone.matches ? "hidden" : previous;
+    };
+    apply();
+    phone.addEventListener("change", apply);
+    return () => {
+      phone.removeEventListener("change", apply);
+      body.style.overflow = previous;
+    };
+  }, [coachOpen]);
+
+  const starterQuestions = useMemo(() => {
+    let latest: StravaActivity | null = null;
+    for (const a of activities) if (!latest || a.start_date > latest.start_date) latest = a;
+    return coachSuggestions({
+      today,
+      plan: plan.plan ? { raceName: plan.plan.raceName, raceDate: plan.plan.raceDate } : null,
+      tsb: trainingLoad.at(-1)?.tsb ?? null,
+      latestActivity: latest,
+    });
+  }, [activities, today, plan.plan, trainingLoad]);
 
   const syncStatus = (
     <div className="flex flex-wrap items-center gap-2">
@@ -339,7 +414,12 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               {item.label}
             </NavItem>
           ))}
-          <NavItem active={false} onClick={() => openCoach()}>
+          <NavItem
+            active={coachOpen}
+            expanded={coachOpen}
+            controls="coach-panel"
+            onClick={(e) => (coachOpen ? setCoachOpen(false) : openCoach(undefined, e.currentTarget))}
+          >
             Coach chat
           </NavItem>
         </nav>
@@ -474,13 +554,14 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             e.preventDefault();
             const text = ask.trim();
             setAsk("");
-            openCoach(text || undefined);
+            openCoach(text || undefined, askInputRef.current);
           }}
           className={`fixed inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[1016px] items-center gap-2 rounded-[14px] border border-gray-700 bg-gray-900 py-2 pl-4 pr-2 shadow-lg shadow-black/20 transition-[translate,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:bottom-5 md:left-[calc(220px+2rem)] md:right-8 ${
             coachOpen ? "hidden" : ""
           } ${askHidden ? "max-md:pointer-events-none max-md:translate-y-[calc(100%+72px)] max-md:opacity-0" : ""}`}
         >
           <input
+            ref={askInputRef}
             value={ask}
             onChange={(e) => setAsk(e.target.value)}
             onFocus={() => setAskFocused(true)}
@@ -493,7 +574,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               On a phone the Coach tab in the bar below does this instead. */}
           <button
             type="button"
-            onClick={() => openCoach()}
+            onClick={(e) => openCoach(undefined, e.currentTarget)}
             className="btn btn-secondary max-md:hidden"
           >
             Open chat
@@ -519,21 +600,39 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
         ))}
         {/* The coach is a panel, not a page, but on a phone it earns a tab: the
             same entry the sidebar's "Coach chat" gives on desktop. */}
-        <TabButton active={coachOpen} onClick={() => openCoach()}>
+        <TabButton active={coachOpen} onClick={(e) => openCoach(undefined, e.currentTarget)}>
           Coach
         </TabButton>
       </nav>
 
       {/* Coach panel: mounted on the first open and kept mounted after, so the
-          conversation survives page switches and closing the panel. */}
+          conversation survives page switches and closing the panel. Below sm
+          it is a full-screen sheet over the tab bar, sized to the dynamic
+          viewport and padded for the notch and home indicator; the wrapper
+          flattens the chat card's own corners and border there. From sm up it
+          is a 420px side panel with the page usable behind it. Closed, it is
+          inert and invisible rather than unmounted, and the visibility
+          transition lets it fade out before it goes. */}
       {coachMounted && (
         <div
-          className={`fixed inset-y-0 right-0 z-50 w-full p-4 sm:w-[420px] sm:pl-0 ${
-            coachOpen ? "" : "hidden"
+          ref={coachPanelRef}
+          id="coach-panel"
+          role="complementary"
+          aria-label="Coach"
+          inert={!coachOpen}
+          className={`fixed right-0 top-0 z-50 flex h-[100dvh] w-full flex-col overscroll-contain bg-gray-900 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] transition-[opacity,translate,visibility] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none sm:bottom-0 sm:h-auto sm:w-[420px] sm:bg-transparent sm:p-4 sm:pl-0 ${
+            coachOpen
+              ? "visible translate-x-0 opacity-100 starting:translate-x-2 starting:opacity-0"
+              : "pointer-events-none invisible translate-x-2 opacity-0"
           }`}
         >
-          <div className="h-full shadow-xl shadow-black/30">
-            <CoachChat queued={queued} onClose={() => setCoachOpen(false)} />
+          <div className="min-h-0 flex-1 max-sm:[&>div]:rounded-none max-sm:[&>div]:border-0 sm:rounded-2xl sm:shadow-[0_8px_24px_rgba(0,0,0,0.06)] sm:dark:shadow-none">
+            <CoachChat
+              queued={queued}
+              open={coachOpen}
+              suggestions={starterQuestions}
+              onClose={() => setCoachOpen(false)}
+            />
           </div>
         </div>
       )}
@@ -543,18 +642,26 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
 
 function NavItem({
   active,
+  expanded,
+  controls,
   onClick,
   children,
 }: {
   active: boolean;
-  onClick: () => void;
+  /** Set for an item that toggles a panel rather than opening a page. */
+  expanded?: boolean;
+  controls?: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
 }) {
+  const toggle = expanded !== undefined;
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-current={active ? "page" : undefined}
+      aria-current={active && !toggle ? "page" : undefined}
+      aria-expanded={toggle ? expanded : undefined}
+      aria-controls={toggle ? controls : undefined}
       className={`relative flex h-9 w-full cursor-pointer items-center rounded-lg px-3 text-left text-sm font-medium transition-colors ${
         active ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"
       }`}
@@ -574,7 +681,7 @@ function TabButton({
   children,
 }: {
   active: boolean;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
 }) {
   return (
