@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { defaultLimiter } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (limited) return limited;
 
   const { id } = await params;
-  const { action } = await request.json().catch(() => ({}));
+  const { action } = await readJson(request).catch(() => ({}));
   try {
     if (action === "apply") await applyAdjustmentById(auth, id);
     else if (action === "undo") await undoAdjustment(auth.userId, id);

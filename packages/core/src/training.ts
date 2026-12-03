@@ -186,6 +186,9 @@ export function calcTrainingLoad(
     dailyTSS.set(day, (dailyTSS.get(day) ?? 0) + estimateTSS(act));
   }
   for (const [day, tss] of expectedTss ?? []) {
+    // The loop below runs to the latest key, so the cap on `today` means
+    // nothing unless planned load past the horizon is dropped as well.
+    if (day > horizon) continue;
     dailyTSS.set(day, (dailyTSS.get(day) ?? 0) + tss);
   }
 

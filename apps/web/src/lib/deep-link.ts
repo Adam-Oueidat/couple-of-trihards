@@ -13,6 +13,12 @@ export function expectedScheme(): string {
 }
 
 export function isAllowedRedirect(redirect: string): boolean {
-  // Allow only our mobile deep-link scheme — never an arbitrary URL.
-  return redirect.startsWith(`${expectedScheme()}://`);
+  // Allow only our mobile deep-link scheme — never an arbitrary URL — and only
+  // printable ASCII without spaces, since the value is signed into the state,
+  // logged and appended to a Location header.
+  return (
+    redirect.length <= 512 &&
+    /^[\x21-\x7e]+$/.test(redirect) &&
+    redirect.startsWith(`${expectedScheme()}://`)
+  );
 }

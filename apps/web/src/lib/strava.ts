@@ -86,15 +86,43 @@ function evictApiCache(now: number): void {
   }
 }
 
+// Reads in flight, by cache key. Two requests for the same uncached activity
+// share one Strava call instead of each spending a read of the app's quota.
+const inFlight = new Map<string, Promise<unknown>>();
+
 async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = apiCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.data as T;
   if (hit) apiCache.delete(key);
-  const data = await fn();
-  const now = Date.now();
-  evictApiCache(now);
-  apiCache.set(key, { data, expires: now + ttlMs });
-  return data;
+  const pending = inFlight.get(key);
+  if (pending) return pending as Promise<T>;
+  const read = (async () => {
+    try {
+      const data = await fn();
+      const now = Date.now();
+      evictApiCache(now);
+      apiCache.set(key, { data, expires: now + ttlMs });
+      return data;
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, read);
+  return read;
+}
+
+function isFresh(key: string): boolean {
+  const hit = apiCache.get(key);
+  return !!hit && hit.expires > Date.now();
+}
+
+/**
+ * True when opening this activity would not reach Strava: its detail and
+ * streams are both cached. The detail route charges only a miss to the
+ * athlete's Strava read budget.
+ */
+export function activityIsCached({ stravaAthleteId: athleteId }: StravaIdentity, id: number): boolean {
+  return isFresh(`detail:${athleteId}:${id}`) && isFresh(`streams:${athleteId}:${id}`);
 }
 
 /** Entries currently held by the per-activity cache. For tests. */

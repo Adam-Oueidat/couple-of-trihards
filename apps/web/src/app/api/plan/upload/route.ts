@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BodyTooLargeError, readFormData } from "@/lib/request-body";
 import { analyzeLimiter, createLogger } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -44,18 +45,16 @@ export async function POST(request: NextRequest) {
   const limited = await withLimit(analyzeLimiter(), userId);
   if (limited) return limited;
 
-  // request.formData() buffers the whole body, so the only check that runs
-  // before an oversized upload is held in memory is the declared length.
-  const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_PLAN_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES) {
-    log.warn("plan upload rejected by content-length", { userId, bytes: declared });
-    return tooLarge();
-  }
-
+  // The body is read with a hard limit, so a request without a Content-Length
+  // (or with a false one) is cut off at the limit rather than held in memory.
   let form: FormData;
   try {
-    form = await request.formData();
-  } catch {
+    form = await readFormData(request, MAX_PLAN_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) {
+      log.warn("plan upload rejected: body over the limit", { userId });
+      return tooLarge();
+    }
     return NextResponse.json(
       { error: "Upload a plan document as multipart form data." },
       { status: 400 },
@@ -67,9 +66,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No file was uploaded." }, { status: 400 });
   }
 
-  // The parsed file's exact size. By now the body has been buffered (the
-  // Content-Length check above is what guards memory); this catches a request
-  // with no or a lying Content-Length before the file reaches the model.
+  // The file's own size: the limit above also counts the multipart framing.
   if (file.size > MAX_PLAN_UPLOAD_BYTES) return tooLarge();
 
   const mediaType = resolvePlanMediaType(file.type, file.name);

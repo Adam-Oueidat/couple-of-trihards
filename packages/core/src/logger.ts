@@ -22,7 +22,11 @@ function formatCtx(ctx?: LogContext): string {
   for (const [k, v] of Object.entries(ctx)) {
     if (v === undefined) continue;
     let s: string;
-    if (typeof v === "string") s = v.includes(" ") ? JSON.stringify(v) : v;
+    // A string goes out bare only when it is plain printable ASCII with no
+    // space or quote. Anything else (a line break from a query parameter, a
+    // look-alike space) is JSON-quoted, so a value can never start a new log
+    // line or pass for another field.
+    if (typeof v === "string") s = /^[\x21\x23-\x7e]*$/.test(v) ? v : JSON.stringify(v);
     else if (typeof v === "number" || typeof v === "boolean") s = String(v);
     else s = JSON.stringify(v);
     parts.push(`${k}=${s}`);

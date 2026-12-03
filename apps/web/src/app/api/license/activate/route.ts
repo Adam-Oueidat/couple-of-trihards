@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_ANON_JSON_BYTES, readJson } from "@/lib/request-body";
 import { anonLimiter, createLogger } from "@trihards/core";
 import { claimLicense, getDb } from "@trihards/db";
 import { isAuthFailure, requireUserId } from "@/lib/auth";
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireUserId();
   if (isAuthFailure(auth)) return auth;
 
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request, MAX_ANON_JSON_BYTES).catch(() => null);
   const key = typeof body?.key === "string" ? body.key.trim().toUpperCase() : "";
   if (!KEY_RE.test(key)) {
     return NextResponse.json({ error: "invalid key format" }, { status: 400 });

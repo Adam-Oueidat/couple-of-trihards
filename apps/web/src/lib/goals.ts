@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { getDb, goals, type Goal } from "@trihards/db";
 
 export type { Goal };
@@ -8,11 +8,19 @@ export async function getGoals(userId: string): Promise<Goal[]> {
   return db.select().from(goals).where(eq(goals.userId, userId)).orderBy(asc(goals.createdAt));
 }
 
+/** Goals an athlete may keep, active and archived together. */
+export const MAX_GOALS = 50;
+
 export async function addGoal(userId: string, text: unknown): Promise<Goal> {
   if (typeof text !== "string" || text.trim().length === 0 || text.length > 300) {
     throw new Error("Goal text is required (max 300 chars)");
   }
   const db = getDb();
+  // Every goal is written into each coach prompt, so their number is capped.
+  const [{ total }] = await db.select({ total: count() }).from(goals).where(eq(goals.userId, userId));
+  if (total >= MAX_GOALS) {
+    throw new Error(`You can keep at most ${MAX_GOALS} goals; delete an old one first`);
+  }
   const [row] = await db
     .insert(goals)
     .values({ id: crypto.randomUUID(), userId, text: text.trim() })

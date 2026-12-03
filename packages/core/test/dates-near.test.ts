@@ -44,3 +44,19 @@ describe("calcTrainingLoad", () => {
     expect(points.length).toBeLessThan(900);
   });
 });
+
+describe("calcTrainingLoad with planned load", () => {
+  it("does not walk to a far-future planned day either", () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const activity = {
+      start_date_local: `${yesterday}T08:00:00Z`,
+      moving_time: 3600,
+      distance: 10000,
+      type: "Run",
+      sport_type: "Run",
+    } as unknown as StravaActivity;
+    const points = calcTrainingLoad([activity], "9999-01-01", new Map([["9998-12-30", 60]]));
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.length).toBeLessThan(900);
+  });
+});

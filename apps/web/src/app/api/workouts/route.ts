@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { defaultLimiter } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
   const g = await gate();
   if (g.error) return g.error;
   try {
-    const input = validateWorkoutInput(await request.json());
+    const input = validateWorkoutInput(await readJson(request));
     const workout = await addWorkout(g.userId, input, "athlete");
     return NextResponse.json(workout, { status: 201 });
   } catch (err) {
@@ -44,7 +45,7 @@ export async function PATCH(request: NextRequest) {
   const g = await gate();
   if (g.error) return g.error;
   try {
-    const body = await request.json();
+    const body = await readJson(request);
     if (typeof body.id !== "string") {
       return NextResponse.json({ error: "id required" }, { status: 400 });
     }

@@ -62,7 +62,11 @@ export async function GET(request: NextRequest) {
     client_id: process.env.STRAVA_CLIENT_ID!,
     redirect_uri: process.env.STRAVA_REDIRECT_URI!,
     response_type: "code",
-    approval_prompt: "auto",
+    // A custom URL scheme is not reserved for one app, so another app on the
+    // device could start this flow with its own PKCE verifier. Forcing
+    // Strava's consent screen means a sign-in never completes without the
+    // athlete seeing and approving it.
+    approval_prompt: "force",
     scope: "read,activity:read_all,profile:read_all",
     state,
   });

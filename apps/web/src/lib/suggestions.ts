@@ -30,7 +30,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { and, eq } from "drizzle-orm";
 import { customWorkouts, getDb } from "@trihards/db";
 import { getOverrides, overrideWrite, sessionPlanIds, validateOverrideInput } from "./plan-overrides";
-import { getWorkouts, validateWorkoutInput, workoutInsert, type CustomWorkout } from "./workouts";
+import { assertRoomForWorkouts, getWorkouts, validateWorkoutInput, workoutInsert, type CustomWorkout } from "./workouts";
 import { getQualityProfiles } from "./quality-scan";
 import { getNotes, ruledOutFrom } from "./brain-notes";
 import { resolveToday } from "./coach-dates";
@@ -225,6 +225,7 @@ export async function acceptSuggestion(
   // Everything the athlete confirmed lands in one batch, which libsql runs as
   // one transaction: a failure part-way never leaves the session added with
   // only some of the clashes it caused dealt with.
+  await assertRoomForWorkouts(userId, 1 + plan.filter((p) => p.option.action === "ease" && p.option.replacement).length);
   const db = getDb();
   const writes: BatchItem<"sqlite">[] = [];
   const addWrite = workoutInsert(db, userId, validateWorkoutInput(sessionInput(session, input.date)), "athlete");

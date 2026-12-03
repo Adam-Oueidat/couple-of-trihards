@@ -1,4 +1,4 @@
-import { daysBetween, isCalendarDate } from "@trihards/core";
+import { daysBetween, isCalendarDate, isDateNear } from "@trihards/core";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, planOverrides, trainingPlans, type Db } from "@trihards/db";
 import type { BatchItem } from "drizzle-orm/batch";
@@ -49,8 +49,11 @@ export function validateOverrideInput(input: unknown): OverrideInput {
     throw new Error("sessionId required");
   if (typeof o.originalDate !== "string" || !DATE_RE.test(o.originalDate))
     throw new Error("originalDate must be YYYY-MM-DD");
-  // The date a session moves to has to exist: "2026-02-31" has the right shape.
-  if (!isCalendarDate(o.newDate)) throw new Error("newDate must be a real date, YYYY-MM-DD");
+  // The date a session moves to has to exist ("2026-02-31" has the right
+  // shape) and be near today: it feeds day-by-day loops, so a year-9999 date
+  // must not be storable.
+  if (!isDateNear(o.newDate, 400, 800))
+    throw new Error("newDate must be a real date, YYYY-MM-DD, within about two years of today");
   if (o.hidden !== undefined && typeof o.hidden !== "boolean")
     throw new Error("hidden must be a boolean");
   if (o.skipped !== undefined && typeof o.skipped !== "boolean")
@@ -311,11 +314,22 @@ export async function moveSession(
     );
   }
 
+  // A move changes the date and nothing else: whatever the athlete already set
+  // on this session (a rename, a changed distance, a skip) is kept rather than
+  // reset by the upsert.
+  const existing = (await getOverrides(userId))[sessionId];
   const input = validateOverrideInput({
     sessionId,
     originalDate: session.date,
     newDate,
     reason,
+    hidden: existing?.hidden,
+    skipped: existing?.skipped,
+    skipReason: existing?.skipReason,
+    name: existing?.name,
+    type: existing?.type,
+    km: existing?.km,
+    durationMin: existing?.durationMin,
   });
   await setOverride(userId, input);
 

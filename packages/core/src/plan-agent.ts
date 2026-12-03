@@ -35,6 +35,8 @@ export interface PlanRequest {
 
 const MAX_PROMPT_LENGTH = 1000;
 const MAX_PLAN_WEEKS = 52;
+/** How far ahead a plan may start. The start date bounds day-by-day loops. */
+const MAX_START_AHEAD_DAYS = 365;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isRealDate(value: unknown): value is string {
@@ -51,6 +53,9 @@ export function parsePlanRequest(input: unknown, today: string): PlanRequest {
   if (prompt.length > MAX_PROMPT_LENGTH) throw new Error(`Keep the request under ${MAX_PROMPT_LENGTH} characters.`);
   if (!isRealDate(o.startDate)) throw new Error("Pick the day the plan starts.");
   if (o.startDate < today) throw new Error("The plan can't start in the past.");
+  if (o.startDate > addDays(today, MAX_START_AHEAD_DAYS)) {
+    throw new Error("The plan has to start within a year.");
+  }
 
   const request: PlanRequest = { prompt, startDate: o.startDate };
   if (o.raceDate !== undefined && o.raceDate !== null && o.raceDate !== "") {

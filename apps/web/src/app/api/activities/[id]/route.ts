@@ -4,10 +4,12 @@ import {
   createLogger,
   defaultLimiter,
   observedMaxHr,
+  stravaReadLimiter,
   resolveZoneModel,
   TRAINING_HISTORY_WEEKS,
 } from "@trihards/core";
 import {
+  activityIsCached,
   getActivityDetail,
   getActivityStreams,
   getAthleteDetail,
@@ -43,6 +45,13 @@ export async function GET(
   if (!(await ownsActivity(auth, activityId))) {
     log.warn("rejected activity not owned by caller", { userId: auth.userId, activityId });
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  // An uncached open is two reads from the Strava quota every athlete shares,
+  // so it is charged to a budget far tighter than the default one.
+  if (!activityIsCached(auth, activityId)) {
+    const readLimited = await withLimit(stravaReadLimiter(), auth.userId);
+    if (readLimited) return readLimited;
   }
 
   try {

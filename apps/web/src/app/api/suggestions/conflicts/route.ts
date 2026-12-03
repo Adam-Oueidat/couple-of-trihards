@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readJson } from "@/lib/request-body";
 import { createLogger, defaultLimiter, findScheduleConflicts } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
   let body: { date?: unknown; session?: unknown };
   let session;
   try {
-    body = await request.json();
+    body = await readJson(request);
     session = validateSuggestedSession(body.session);
   } catch (err) {
     return NextResponse.json(

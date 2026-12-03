@@ -1,6 +1,6 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, gte } from "drizzle-orm";
 import { customWorkouts, getDb, type CustomWorkout, type Db } from "@trihards/db";
-import { TRAINING_DISCIPLINES, type TrainingDiscipline } from "@trihards/core";
+import { TRAINING_DISCIPLINES, isDateNear, localToday, shiftDays, type TrainingDiscipline } from "@trihards/core";
 
 export type { CustomWorkout };
 
@@ -24,11 +24,15 @@ export interface WorkoutPatch {
   durationMin?: number | null;
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// How far from today a workout may be dated. The date reaches day-by-day
+// loops (the fitness projection, the plan's week grid), so "9999-12-31" must
+// not be storable; these match the starting-point route's window.
+export const MAX_WORKOUT_DAYS_BACK = 400;
+export const MAX_WORKOUT_DAYS_AHEAD = 800;
 
 function validateDate(v: unknown): string {
-  if (typeof v !== "string" || !DATE_RE.test(v)) {
-    throw new Error("date must be YYYY-MM-DD");
+  if (!isDateNear(v, MAX_WORKOUT_DAYS_BACK, MAX_WORKOUT_DAYS_AHEAD)) {
+    throw new Error("date must be a real date (YYYY-MM-DD) within about two years of today");
   }
   return v;
 }
@@ -109,11 +113,30 @@ export async function getWorkouts(userId: string): Promise<CustomWorkout[]> {
     .orderBy(asc(customWorkouts.date));
 }
 
+/**
+ * How many workouts from today on an athlete may have. Every one of them is
+ * written into each coach prompt, so without a ceiling the athlete's calendar
+ * sets the size (and the cost) of every model call.
+ */
+export const MAX_UPCOMING_WORKOUTS = 200;
+
+/** Throws when adding `adding` more workouts would pass MAX_UPCOMING_WORKOUTS. */
+export async function assertRoomForWorkouts(userId: string, adding = 1): Promise<void> {
+  const [{ n }] = await getDb()
+    .select({ n: count() })
+    .from(customWorkouts)
+    .where(and(eq(customWorkouts.userId, userId), gte(customWorkouts.date, shiftDays(localToday(), -1))));
+  if (n + adding > MAX_UPCOMING_WORKOUTS) {
+    throw new Error(`You already have ${MAX_UPCOMING_WORKOUTS} upcoming workouts; remove some first`);
+  }
+}
+
 export async function addWorkout(
   userId: string,
   input: WorkoutInput,
   addedBy: "athlete" | "coach",
 ): Promise<CustomWorkout> {
+  await assertRoomForWorkouts(userId);
   const [row] = await workoutInsert(getDb(), userId, input, addedBy);
   return row;
 }

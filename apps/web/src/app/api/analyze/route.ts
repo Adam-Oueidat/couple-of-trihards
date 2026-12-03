@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { after, NextRequest } from "next/server";
+import { readJson } from "@/lib/request-body";
 import {
   activityMetrics,
   analyzeLimiter,
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
 
   // Malformed JSON is the client's mistake: a 400, not a 500.
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request).catch(() => null);
   const activityId = Number(body?.activityId);
   if (!Number.isInteger(activityId) || activityId <= 0) {
     return new Response(JSON.stringify({ error: "Invalid activity id" }), {
