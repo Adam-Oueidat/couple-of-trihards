@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createLogger, defaultLimiter } from "@trihards/core";
+import { createLogger, defaultLimiter, TRAINING_HISTORY_WEEKS } from "@trihards/core";
 import { isAuthFailure, requireAuth } from "@/lib/auth";
 import { withLimit } from "@/lib/api";
 import { getRecentActivities } from "@/lib/strava";
@@ -13,8 +13,6 @@ export async function GET(request: NextRequest) {
   const limited = await withLimit(defaultLimiter(), auth.userId);
   if (limited) return limited;
 
-  // Each distinct value is its own cache row and its own Strava walk, and NaN
-  // used to make the walk unbounded (`after` = NaN fetches the whole history).
   const weeks = parseWeeks(new URL(request.url).searchParams.get("weeks"));
   if (weeks === null) {
     return NextResponse.json(
@@ -24,7 +22,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const activities = await getRecentActivities(auth, weeks);
+    // Every window is cut from the one cached history row. Fetching each
+    // `weeks` value on its own made 52 separate Strava walks available to one
+    // athlete, against a read budget the whole app shares.
+    const history = await getRecentActivities(auth, TRAINING_HISTORY_WEEKS);
+    const cutoff = Date.now() - weeks * 7 * 24 * 3600 * 1000;
+    const activities =
+      weeks >= TRAINING_HISTORY_WEEKS
+        ? history
+        : history.filter((a) => new Date(a.start_date).getTime() >= cutoff);
     return NextResponse.json(activities);
   } catch (err) {
     log.error("failed to fetch activities", err);

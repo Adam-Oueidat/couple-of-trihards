@@ -1,3 +1,4 @@
+import { isDateNear } from "@trihards/core";
 import type { StravaActivity } from "@trihards/core";
 
 // Pure date helpers for the coach, kept free of heavy/side-effecting imports so
@@ -28,7 +29,9 @@ export function resolveToday(
   activities: StravaActivity[],
   timezone?: string,
 ): string {
-  if (clientToday && /^\d{4}-\d{2}-\d{2}$/.test(clientToday)) return clientToday;
+  // The client's "today" is trusted only for its time zone: it has to be
+  // within a day or two of the server's clock.
+  if (isDateNear(clientToday, 2, 2)) return clientToday;
   return resolveNow({ activities, timezone }).date;
 }
 

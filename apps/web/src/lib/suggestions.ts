@@ -1,3 +1,4 @@
+import { isDateNear } from "@trihards/core";
 import {
   TRAINING_HISTORY_WEEKS,
   THRESHOLD_EVIDENCE_DAYS,
@@ -42,6 +43,8 @@ import { resolveToday } from "./coach-dates";
  * saw. `requested` is only honoured from today onward: a day that has already
  * gone cannot be acted on.
  */
+const MAX_LOOKAHEAD_DAYS = 400;
+
 export async function loadSuggestInput(
   identity: StravaIdentity,
   requested: string | null,
@@ -69,7 +72,10 @@ export async function loadSuggestInput(
     ]);
 
   const today = resolveToday(undefined, activities);
-  const date = requested && requested >= today ? requested : today;
+  // Looking ahead is for "what about Thursday": a real date, today or later,
+  // and no further out than a plan runs.
+  const date =
+    isDateNear(requested, 0, MAX_LOOKAHEAD_DAYS) && requested >= today ? requested : today;
   const plan = active?.plan ?? null;
 
   const zoneModel = resolveZoneModel(zones, observedMaxHr(activities));

@@ -81,7 +81,9 @@ export async function POST(request: NextRequest) {
       learnFromAthlete(userId, {
         source: "activity_note",
         date: detail.start_date_local.split("T")[0],
-        text: `On their activity "${detail.name}" they wrote: ${description}`,
+        text: `Activity "${detail.name}", description: ${description}`,
+        // A Strava description is not necessarily the athlete's own words.
+        unverified: true,
       });
     try {
       after(learn);

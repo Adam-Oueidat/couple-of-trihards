@@ -19,7 +19,15 @@ function activity(start_date: string, start_date_local: string): StravaActivity 
 describe("resolveToday", () => {
   it("trusts a valid client date over everything else", () => {
     const acts = [activity("2026-06-20T08:00:00Z", "2026-06-20T18:00:00Z")];
-    expect(resolveToday("2026-06-23", acts)).toBe("2026-06-23");
+    // "Valid" includes being within a day or two of the server's clock.
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    expect(resolveToday(tomorrow, acts)).toBe(tomorrow);
+  });
+
+  it("ignores a client date far from the server's clock", () => {
+    const acts = [activity("2026-06-20T08:00:00Z", "2026-06-20T18:00:00Z")];
+    expect(resolveToday("9999-12-31", acts)).not.toBe("9999-12-31");
+    expect(resolveToday("2020-01-01", acts)).not.toBe("2020-01-01");
   });
 
   it("ignores a malformed client date and derives from the activity offset", () => {

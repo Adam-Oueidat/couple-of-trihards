@@ -139,6 +139,18 @@ export function defaultLimiter(): Limiter {
   return (_default ??= makeLimiter("rl:default", 300, 60 * 1000, "1 m"));
 }
 
+let _learn: Limiter | null = null;
+
+/**
+ * The model call that reads something the athlete wrote into the coach's
+ * standing notes. It rides on cheap routes (saving an activity note), so it
+ * has its own hourly budget: past it the save still succeeds and the learning
+ * is skipped.
+ */
+export function learnLimiter(): Limiter {
+  return (_learn ??= makeLimiter("rl:learn", 20, 60 * 60 * 1000, "1 h"));
+}
+
 export function anonLimiter(): Limiter {
   return (_anon ??= makeLimiter("rl:anon", 10, 60 * 1000, "1 m"));
 }

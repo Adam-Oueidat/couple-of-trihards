@@ -1,4 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createLogger } from "@trihards/core";
+
+const log = createLogger("token-crypto");
 
 /**
  * At-rest encryption for Strava credentials in `strava_tokens`.
@@ -38,10 +41,23 @@ function parseKey(raw: string): Buffer {
   return key;
 }
 
+let warnedPlaintextInProduction = false;
+
 /** The configured key, or null when encryption is not enabled. */
 function configuredKey(): Buffer | null {
   const raw = process.env.TOKEN_ENCRYPTION_KEY;
-  return raw && raw.trim() ? parseKey(raw) : null;
+  if (raw && raw.trim()) return parseKey(raw);
+  // Encryption stays opt-in so a deploy without the key keeps working, but in
+  // production that means Strava refresh tokens sit readable in the database.
+  // Said once, loudly, rather than silently.
+  if (process.env.NODE_ENV === "production" && !warnedPlaintextInProduction) {
+    warnedPlaintextInProduction = true;
+    log.error(
+      "TOKEN_ENCRYPTION_KEY is not set: Strava tokens are stored unencrypted. " +
+        "Set it to 32 random bytes (openssl rand -hex 32).",
+    );
+  }
+  return null;
 }
 
 export function isEncryptedToken(value: string): boolean {

@@ -162,11 +162,20 @@ export interface TrainingLoadPoint {
 // `expectedTss` adds load that is scheduled but not yet done, by day. Passing it
 // with a `today` in the future projects Form forward to that day — which is
 // what "how fresh will I be on Thursday" actually needs.
+/** How far past the real date calcTrainingLoad will project. */
+export const MAX_PROJECTION_DAYS = 800;
+
 export function calcTrainingLoad(
   activities: StravaActivity[],
   today: string = localToday(),
   expectedTss?: Map<string, number>,
 ): TrainingLoadPoint[] {
+  // The curve is built one day at a time up to `today`, so `today` is bounded
+  // here whatever the caller passed: nothing projects further than a plan
+  // can run, and a date like 9999-12-31 must not become a three-million-day loop.
+  const horizon = new Date(Date.now() + MAX_PROJECTION_DAYS * 86_400_000).toISOString().slice(0, 10);
+  if (today > horizon) today = horizon;
+
   // Planned load alone is enough to project from: a new athlete's first plan
   // still has a fitness curve.
   if (activities.length === 0 && !expectedTss?.size) return [];
