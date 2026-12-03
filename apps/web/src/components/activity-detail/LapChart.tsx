@@ -52,7 +52,7 @@ export function LapChart({
           {paceTicks.map((t, k) => (
             <span
               key={k}
-              className="absolute right-2 -translate-y-1/2 text-gray-500 text-[11px] font-data tabular-nums"
+              className="absolute right-2 -translate-y-1/2 text-gray-500 text-xs font-data tabular-nums"
               style={{ top: t.y }}
             >
               {t.label}

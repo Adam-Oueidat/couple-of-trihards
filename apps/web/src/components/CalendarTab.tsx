@@ -646,18 +646,10 @@ export function CalendarTab({ activities, plan, edits }: Props) {
       />
 
       <p className="text-gray-500 text-xs leading-relaxed mt-4 hidden sm:block">
-        Drag any session to a different day to reschedule. Moved sessions get an
-        orange ring; hover and click ↺ to reset to the original plan date. Click a
-        session to skip it with a reason — it stays here, marked skipped. Training
-        the plan didn’t ask for shows as a ✓ chip; click it to open the activity.
-        The coach sees every move and every skip so it can adapt advice.
+        Drag a session to move it, or click it to skip it. Your coach sees every change
       </p>
       <p className="text-gray-500 text-xs leading-relaxed mt-4 sm:hidden">
-        Tap a session to edit it or move it to another day. Moved sessions get an
-        orange ring; tap ↺ to reset to the original plan date. You can also mark a
-        session skipped with a reason. Training the plan didn’t ask for shows as
-        a ✓ chip; tap it to open the activity. The coach sees every move and every
-        skip so it can adapt advice.
+        Tap a session to move or skip it. Your coach sees every change
       </p>
 
       {openActivity && (

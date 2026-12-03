@@ -144,6 +144,15 @@ export function buildLapPoints(
 // Shared recharts styling for every chart: muted mono tick labels at 11px (the
 // one size allowed under 12, for SVG ticks only). The family goes through
 // `style` because an SVG font-family attribute cannot resolve a CSS variable.
+/** A calendar date as charts and captions print it: "23 Oct". */
+export function shortDayMonth(date: string | Date): string {
+  // A bare YYYY-MM-DD parses as UTC midnight, which is the day before in
+  // zones west of Greenwich; noon keeps it on its own day everywhere.
+  const d =
+    typeof date === "string" ? new Date(date.length === 10 ? `${date}T12:00:00` : date) : date;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 export const axisStyle = {
   fill: "var(--text-muted)",
   fontSize: 11,

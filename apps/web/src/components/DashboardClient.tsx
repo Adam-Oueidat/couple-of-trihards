@@ -55,7 +55,9 @@ const CoachChat = dynamic(() => import("./CoachChat").then((m) => m.CoachChat), 
 // above, so an athlete who has been on Overview already has it.
 const PlannedVsActual = dynamic(
   () => import("./charts").then((m) => m.PlannedVsActual),
-  { ssr: false, loading: ChartFallback },
+  // No placeholder: it is the last thing on the plan tab and its height
+  // depends on the plan, so a fixed grey block only read as a broken card.
+  { ssr: false, loading: () => null },
 );
 import { CalendarTab } from "./CalendarTab";
 import { PlanSourceCard } from "./PlanSourceCard";
@@ -400,7 +402,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-gray-700 px-3 py-6 md:flex">
         <Link
           href="/dashboard"
-          aria-label="TriLog — go to dashboard"
+          aria-label="TriLog, go to dashboard"
           className="mb-6 cursor-pointer rounded px-3 transition-opacity hover:opacity-80"
         >
           <span className="font-display text-2xl font-semibold uppercase leading-none text-white">
@@ -449,7 +451,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
       <div className="min-w-0">
         {/* Phone header. */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-gray-700 bg-gray-950/95 px-4 py-3 backdrop-blur md:hidden">
-          <Link href="/dashboard" aria-label="TriLog — go to dashboard" className="cursor-pointer">
+          <Link href="/dashboard" aria-label="TriLog, go to dashboard" className="cursor-pointer">
             <span className="font-display text-xl font-semibold uppercase leading-none text-white">
               Tri<span className="text-orange-500">Log</span>
             </span>
@@ -527,13 +529,15 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
           ) : tab === "recap" ? (
             <div className="space-y-6">
               <OverviewHero currentWeek={currentWeek} trainingLoad={recentLoad} />
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
+              {/* Weekly volume is the chart of this tab and gets the width;
+                  training load sits beside it as the narrower companion. */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5 lg:col-span-3">
                   <SectionLabel>Weekly volume</SectionLabel>
                   <WeeklyVolumeChart data={recentWeeks} />
                 </div>
-                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
-                  <SectionLabel>Training load · ATL / CTL / TSB</SectionLabel>
+                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5 lg:col-span-2">
+                  <SectionLabel>Training load</SectionLabel>
                   <TrainingLoadChart data={recentLoad} />
                 </div>
               </div>

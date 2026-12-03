@@ -1,25 +1,96 @@
 "use client";
 
+import { Fragment } from "react";
+
 export interface SummaryStat {
   label: string;
   value: string;
 }
 
+// Units as the modal's formatters write them, longest first so "km/h" is not
+// read as "km" and "W (est.)" not as "W". A percent sign stays on its number.
+const UNITS = [
+  "W (est.)",
+  "km/h",
+  "m/km",
+  "/100m",
+  "/km",
+  "bpm",
+  "rpm",
+  "spm",
+  "kcal",
+  "km",
+  "kJ",
+  "W",
+  "m",
+];
+
 /**
- * The metric grid at the top of the activity modal. Two columns on a phone:
- * three left about 70px a tile, which cut values like "6.42 km" down to
- * "6.42…". A value too long for its tile ("240 / 255 W (est.)") wraps at a
- * space rather than being truncated, since the number is the whole point.
+ * Split a formatted value into its figure and its unit, so the figure can be
+ * set large and the unit small: "33.17 km" → ["33.17", "km"]. A duration
+ * ("1h 2m"), a bare number or anything unrecognised stays whole.
  */
-export function SummaryStats({ stats }: { stats: SummaryStat[] }) {
+export function splitUnit(value: string): { figure: string; unit: string | null } {
+  for (const unit of UNITS) {
+    if (!value.endsWith(unit)) continue;
+    const figure = value.slice(0, -unit.length).trimEnd();
+    // Only a figure ending in a digit carries a unit: "55m" and "1h 2m" are
+    // durations, where the letters belong to the number.
+    if (!/\d$/.test(figure) || (unit === "m" && !value.endsWith(" m"))) continue;
+    return { figure, unit };
+  }
+  return { figure: value, unit: null };
+}
+
+/**
+ * The figures of an activity: one ruled grid rather than a box per number, so
+ * the eye lands on the figures and not on thirteen identical frames. Figures
+ * are set large in the data face; units and the slash of a pair ("157 / 183")
+ * are small and muted, since they are the same on every activity.
+ *
+ * `lead` is the headline row at the top of the modal, a step larger than the
+ * sport-specific groups below it.
+ *
+ * Two columns on a phone, four from `sm`. The 1px gaps over the hairline
+ * colour draw the rules; the grid is padded to whole rows so a short last row
+ * does not leave a block of that colour showing.
+ */
+export function SummaryStats({ stats, lead = false }: { stats: SummaryStat[]; lead?: boolean }) {
+  const blanks = (4 - (stats.length % 4)) % 4;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      {stats.map((s) => (
-        <div key={s.label} className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-          <p className="text-gray-500 text-xs">{s.label}</p>
-          <p className="text-white font-data tabular-nums text-base sm:text-lg leading-6 mt-1 break-words">{s.value}</p>
-        </div>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-gray-700 bg-gray-700 sm:grid-cols-4">
+      {stats.map((s) => {
+        const { figure, unit } = splitUnit(s.value);
+        const parts = figure.split(" / ");
+        return (
+          <div key={s.label} className="min-w-0 bg-gray-900 px-4 py-3">
+            <dt className="text-xs leading-4 text-gray-500">{s.label}</dt>
+            <dd className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+              <span
+                className={`font-data tabular-nums text-white ${
+                  lead ? "text-2xl leading-8" : "text-xl leading-7"
+                }`}
+              >
+                {parts.map((p, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <span className="px-1 text-gray-600">/</span>}
+                    {p}
+                  </Fragment>
+                ))}
+              </span>
+              {unit && <span className="text-xs leading-4 text-gray-500">{unit}</span>}
+            </dd>
+          </div>
+        );
+      })}
+      {/* Odd counts leave a blank only in the last row of the widest layout. */}
+      {Array.from({ length: blanks }, (_, i) => (
+        <div
+          key={`blank-${i}`}
+          aria-hidden
+          className={`bg-gray-900 ${stats.length % 2 === 0 || i > 0 ? "hidden sm:block" : ""}`}
+        />
       ))}
-    </div>
+    </dl>
   );
 }

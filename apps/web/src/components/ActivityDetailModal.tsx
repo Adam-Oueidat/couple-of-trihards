@@ -191,7 +191,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
             </p>
           )}
 
-          <SummaryStats stats={stats} />
+          <SummaryStats stats={stats} lead />
 
           {data?.metrics && <SportMetrics metrics={data.metrics} />}
 

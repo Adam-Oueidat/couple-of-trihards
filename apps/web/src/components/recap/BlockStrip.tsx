@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { formatDuration, type BlockRecap, type TrainingDiscipline } from "@trihards/core";
 import { DisciplineGlyph } from "../DisciplineGlyph";
+import { shortDayMonth } from "../activity-detail/format";
 
 /**
  * Forty-two days of training, drawn as one object.
@@ -47,10 +48,7 @@ const DAY_FMT = new Intl.DateTimeFormat("en-GB", {
 
 const STRIP_HEIGHT = 76;
 
-function shortWeek(date: string): string {
-  const d = new Date(`${date}T12:00:00`);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
+const shortWeek = shortDayMonth;
 
 /**
  * The fitness curve as an SVG path in a 0–100 box, stretched to the strip.
