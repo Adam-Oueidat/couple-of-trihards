@@ -5,7 +5,7 @@ import { getDb, licenses, users } from "@trihards/db";
 import { exchangeCodeForTokens, refreshAfterResponse } from "@/lib/strava";
 import { getSession } from "@/lib/session";
 import { resolveSession } from "@/lib/auth";
-import { mintMobileToken } from "@/lib/mobile-tokens";
+import { createMobileAuthCode } from "@/lib/mobile-auth-codes";
 import { saveStravaTokens } from "@/lib/strava-tokens";
 import { decodeState, OAUTH_STATE_COOKIE } from "@/lib/oauth-state";
 import { appOrigin } from "@/lib/api";
@@ -13,7 +13,7 @@ import { appOrigin } from "@/lib/api";
 const log = createLogger("auth:callback");
 
 type OAuthState =
-  | { kind: "mobile"; redirect: string }
+  | { kind: "mobile"; redirect: string; codeChallenge: string }
   | { kind: "web"; nonce: string };
 
 // Expire the CSRF state cookie once it has served its purpose.
@@ -43,6 +43,14 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // A mobile state minted before PKCE was required carries no challenge.
+  if (state?.kind === "mobile" && !state.codeChallenge) {
+    log.warn("mobile oauth state without code_challenge");
+    const url = new URL(state.redirect);
+    url.searchParams.set("error", "access_denied");
+    return NextResponse.redirect(url.toString());
+  }
+
   if (error || !code) {
     log.warn("oauth denied or missing code", { error, kind: state?.kind ?? "web" });
     if (state?.kind === "mobile") {
@@ -59,7 +67,7 @@ export async function GET(request: NextRequest) {
     const tokens = await exchangeCodeForTokens(code);
 
     if (state?.kind === "mobile") {
-      // Mobile flow: create-or-find user, mint bearer token, deep-link back.
+      // Mobile flow: create-or-find user, issue a one-time code, deep-link back.
       const db = getDb();
       const [existing] = await db
         .select()
@@ -88,7 +96,9 @@ export async function GET(request: NextRequest) {
         expiresAt: tokens.expires_at,
       });
 
-      const token = await mintMobileToken(userId);
+      // Never the bearer token itself: a one-time code the app redeems with
+      // its PKCE verifier at POST /api/auth/mobile/token.
+      const authCode = await createMobileAuthCode(userId, state.codeChallenge);
 
       const [activeLicense] = await db
         .select({ id: licenses.id })
@@ -102,7 +112,7 @@ export async function GET(request: NextRequest) {
       });
 
       const url = new URL(state.redirect);
-      url.searchParams.set("token", token);
+      url.searchParams.set("code", authCode);
       url.searchParams.set("needs_license", activeLicense ? "false" : "true");
       return NextResponse.redirect(url.toString());
     }

@@ -2,12 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createLogger, SUMMARY_MODEL, type StravaActivity } from "@trihards/core";
 import { learnFromAthlete } from "./brain-notes";
 import {
-  claimMarker,
-  compareAndSetSummary,
+  claimSummary,
   getLatestConversationMessages,
   getRecentConversations,
-  LEARNED_MARKER,
   messageToText,
+  releaseSummaryClaim,
   summaryState,
   type ConversationMeta,
   type StoredMessage,
@@ -173,7 +172,7 @@ export async function summarizeConversation(
 // Summarize a finished conversation and store the result on it. Best-effort:
 // returns null rather than throwing, since memory must never block a reply.
 //
-// The chat is claimed first (see the markers in chat.ts), so when two requests
+// The chat is claimed first (summary_claimed_at, see claimSummary in chat.ts), so when two requests
 // recall the memory at once only one summarises it and only one hands the
 // transcript to learnFromAthlete; the other gets null and quotes the chat
 // instead. Once its notes are learned that is recorded, so a recap that keeps
@@ -183,14 +182,13 @@ export async function summarizeAndStore(
   conversation: ConversationMeta,
   date: string,
 ): Promise<string | null> {
-  const state = summaryState(conversation.summary);
+  const state = summaryState(conversation);
   if (state.kind === "recap") return state.text;
   const now = Math.floor(Date.now() / 1000);
   if (state.kind === "claimed" && now - state.at < CLAIM_STALE_SECONDS) return null;
   const alreadyLearned = state.kind === "learned" || (state.kind === "claimed" && state.learned);
-  const claim = claimMarker(now, alreadyLearned);
   try {
-    if (!(await compareAndSetSummary(userId, conversation.id, conversation.summary, claim))) return null;
+    if (!(await claimSummary(userId, conversation, now))) return null;
   } catch (err) {
     log.warn("conversation summary claim failed", {
       userId,
@@ -220,7 +218,10 @@ export async function summarizeAndStore(
     ]);
     learned = learning.status === "fulfilled" && learning.value;
     if (summary.status === "rejected") throw summary.reason;
-    if (summary.value && (await compareAndSetSummary(userId, conversation.id, claim, summary.value))) {
+    if (
+      summary.value &&
+      (await releaseSummaryClaim(userId, conversation.id, now, { recap: summary.value, learned }))
+    ) {
       return summary.value;
     }
   } catch (err) {
@@ -231,7 +232,7 @@ export async function summarizeAndStore(
     });
   }
   // No recap: release the claim, remembering whether the notes were learned.
-  await compareAndSetSummary(userId, conversation.id, claim, learned ? LEARNED_MARKER : null).catch(() => undefined);
+  await releaseSummaryClaim(userId, conversation.id, now, { recap: null, learned }).catch(() => undefined);
   return null;
 }
 
@@ -255,7 +256,7 @@ export async function getCoachingMemory(
   const entries = await Promise.all(
     recent.map(async (c): Promise<MemoryEntry | null> => {
       const date = localDateOf(c.lastMessageAt, activities);
-      const state = summaryState(c.summary);
+      const state = summaryState(c);
       if (state.kind === "recap") return { date, kind: "recap", text: state.text };
       if (date < today) {
         const summary = await summarizeAndStore(userId, c, date);
