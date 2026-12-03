@@ -548,7 +548,7 @@ function SuggestionHeader({ s, large = false }: { s: Suggestion; large?: boolean
 const EASY_LABEL: Record<TriDiscipline, string> = { run: "Run", ride: "Spin", swim: "Swim" };
 
 /**
- * "Go easy mode instead": under a hard pick, one tap opens an easy run, spin
+ * "Go easy instead": under a hard pick, one tap opens an easy run, spin
  * or swim at the athlete's usual volume, which they can dial up or down. Folded
  * away until asked for, so the card stays about the pick.
  */
@@ -582,7 +582,7 @@ function EasyMode({
         onClick={() => setOpen(true)}
         className="btn btn-quiet mt-3 -ml-2"
       >
-        Go easy mode instead
+        Go easy instead
       </button>
     );
   }

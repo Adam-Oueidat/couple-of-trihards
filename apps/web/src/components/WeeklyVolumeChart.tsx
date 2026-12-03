@@ -13,7 +13,7 @@ import {
 import { WeeklyVolume, type Discipline } from "@trihards/core";
 import { DisciplineGlyph } from "./DisciplineGlyph";
 import { formatSwimMetres } from "./distance";
-import { axisStyle } from "./activity-detail/format";
+import { axisStyle, shortDayMonth } from "./activity-detail/format";
 
 interface Props {
   data: WeeklyVolume[];
@@ -41,10 +41,7 @@ const GLYPH_BY_KEY: Record<DisciplineKey, Discipline> = {
   Strength: "strength",
 };
 
-function formatWeekLabel(weekStart: string): string {
-  const d = new Date(weekStart);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
+const formatWeekLabel = shortDayMonth;
 
 function formatHours(hours: number): string {
   const h = Math.floor(hours);
@@ -86,7 +83,7 @@ function CustomTooltip({
   };
   const total = payload.reduce((sum, p) => sum + p.value, 0);
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm shadow-lg">
+    <div className="bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm shadow-sm">
       <p className="meta mb-2">Week of {label}</p>
       {payload.map((p) => (
         <div key={p.name} className="flex items-center gap-2">

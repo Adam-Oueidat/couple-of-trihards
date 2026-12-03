@@ -9,6 +9,7 @@ import {
   type ThresholdAnchor,
   type WorkoutBlock,
 } from "@trihards/core";
+import { shortDayMonth } from "./activity-detail/format";
 
 /**
  * A suggested session drawn as a structured workout: time along the bottom,
@@ -242,7 +243,9 @@ export function WorkoutProfile({
         {/* Labelled on the left, where every session is still warming up and
             the line runs clear of the blocks. */}
         <span
-          className={`pointer-events-none absolute left-0 font-data text-orange-500 ${
+          // The card colour behind the text: on a phone the warm-up is only a
+          // few pixels wide, so the first hard blocks run under the label.
+          className={`pointer-events-none absolute left-0 rounded-sm bg-gray-900 pr-1.5 font-data leading-4 text-orange-500 ${
             hero ? "text-[13px]" : "text-xs"
           }`}
           style={{ top: thresholdY - (hero ? 22 : 18) }}
@@ -300,7 +303,8 @@ export function WorkoutProfile({
       {/* An estimated pace says where it came from, so it can be argued with. */}
       {threshold.kind === "pace" && (
         <p className="mt-2 font-data text-xs text-gray-600">
-          Threshold estimated from {threshold.from}
+          Threshold estimated from{" "}
+          {threshold.from.replace(/\d{4}-\d{2}-\d{2}/, (iso) => shortDayMonth(iso))}
         </p>
       )}
     </figure>

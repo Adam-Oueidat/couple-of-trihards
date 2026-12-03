@@ -12,7 +12,7 @@ import { DISCIPLINE_INK } from "../workout/DisciplineTag";
 const KEY = "/api/plan/adjustments";
 
 const EXAMPLES = [
-  "My knee is sore — go lighter on running for two weeks",
+  "My knee is sore, go lighter on running for two weeks",
   "I'm travelling next week with no bike",
   "I can't train on Tuesdays any more",
 ];
@@ -167,7 +167,7 @@ export function AdjustPanel({ onPlanChange }: { onPlanChange: (plan: TrainingPla
             // The request (with any follow-up) is capped at 600 characters.
             maxLength={adj?.status === "ready" ? Math.max(0, 600 - adj.request.length - 12) : 600}
             aria-label={adj?.status === "ready" ? "Reply to refine the proposal" : "What should change?"}
-            placeholder={adj?.status === "ready" ? 'Reply to refine, e.g. "keep one short run with strides"' : "What's changed? The coach will propose updates to your upcoming sessions."}
+            placeholder={adj?.status === "ready" ? 'Reply to refine, e.g. "keep one short run with strides"' : "What changed?"}
             className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
           />
           <button type="submit" disabled={busy || !text.trim()} className="btn btn-primary">

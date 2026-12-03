@@ -224,8 +224,8 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
           </div>
 
           <p className="text-gray-500 text-[13px] mt-4">
-            Uploading again makes the new plan your calendar. Earlier plans are
-            kept — remove this one to go back to the plan before it.
+            A new upload replaces this plan on your calendar. Remove it to go
+            back to the plan before it.
           </p>
         </>
       ) : (
