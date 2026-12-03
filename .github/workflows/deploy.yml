@@ -1,7 +1,12 @@
 name: Deploy
 
+# Deploy only after CI has passed on a push to main. This used to trigger on
+# the push itself, in parallel with CI, so production migrations ran (and the
+# image shipped) for commits whose tests, typecheck or build were failing.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   # Allow re-deploying the current main without an empty commit.
   workflow_dispatch:
@@ -17,12 +22,27 @@ env:
 
 jobs:
   deploy:
+    # workflow_run: only a successful CI run for a PUSH to main (a PR whose
+    # head branch happens to be called main must not deploy).
+    # workflow_dispatch: only when dispatched against main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       id-token: write # federate into AWS via OIDC; no long-lived keys stored
       contents: read
+    env:
+      # The commit CI actually tested. Under workflow_run, github.sha is the
+      # tip of main at the time this workflow started, which may be newer.
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
 
       # Migrate BEFORE the new image ships. App Runner serves the new code
       # from the moment it is pushed, and prod shares this database with dev,
@@ -63,10 +83,10 @@ jobs:
           # App Runner is x86_64 only; be explicit so this stays correct if the
           # runner architecture ever changes.
           docker build --platform linux/amd64 \
-            -t "$IMAGE:${{ github.sha }}" \
+            -t "$IMAGE:$DEPLOY_SHA" \
             -t "$IMAGE:latest" .
           # Push the immutable tag first: if the run dies midway, :latest still
           # points at the previous good image rather than a partial release.
-          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:$DEPLOY_SHA"
           docker push "$IMAGE:latest"
-          echo "Deployed image: $IMAGE:${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed image: $IMAGE:$DEPLOY_SHA" >> "$GITHUB_STEP_SUMMARY"

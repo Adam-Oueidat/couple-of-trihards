@@ -1,0 +1,88 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+process.env.TURSO_DATABASE_URL = ":memory:";
+process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+
+vi.mock("./session", () => ({ getSession: async () => ({}) }));
+
+const refreshCalls: string[] = [];
+vi.mock("./strava-auth", () => ({
+  tokensNeedRefresh: (expiresAt: number) => expiresAt < Math.floor(Date.now() / 1000) + 300,
+  refreshStravaTokens: async (refreshToken: string) => {
+    refreshCalls.push(refreshToken);
+    await new Promise((r) => setTimeout(r, 30));
+    return {
+      access_token: `access-${refreshCalls.length}`,
+      refresh_token: `refresh-${refreshCalls.length}`,
+      expires_at: Math.floor(Date.now() / 1000) + 6 * 3600,
+    };
+  },
+}));
+
+const MIGRATIONS_DIR = fileURLToPath(
+  new URL("../../../../packages/db/migrations", import.meta.url),
+);
+
+let db: ReturnType<typeof import("@trihards/db").getDb>;
+
+beforeAll(async () => {
+  const dbMod = await import("@trihards/db");
+  const { sql } = await import("drizzle-orm");
+  db = dbMod.getDb();
+  for (const file of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort()) {
+    const text = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
+    for (const stmt of text.split("--> statement-breakpoint").map((x) => x.trim()).filter(Boolean)) {
+      await db.run(sql.raw(stmt));
+    }
+  }
+  const { users } = dbMod;
+  await db.insert(users).values({ id: "u1", stravaAthleteId: 1 });
+  await db.insert(users).values({ id: "u2", stravaAthleteId: 2 });
+});
+
+describe("strava token store", () => {
+  it("encrypts at rest and reads its own rows back", async () => {
+    const { saveStravaTokens, loadStravaTokens } = await import("./strava-tokens");
+    const { stravaTokens } = await import("@trihards/db");
+    await saveStravaTokens("u1", { accessToken: "a", refreshToken: "r", expiresAt: 9e9 });
+    const [raw] = await db.select().from(stravaTokens);
+    expect(raw.accessToken.startsWith("enc:v1:")).toBe(true);
+    expect(raw.refreshToken.startsWith("enc:v1:")).toBe(true);
+    expect(await loadStravaTokens("u1")).toEqual({
+      accessToken: "a",
+      refreshToken: "r",
+      expiresAt: 9e9,
+    });
+  });
+
+  it("reads a legacy plaintext row as-is", async () => {
+    const { loadStravaTokens } = await import("./strava-tokens");
+    const { stravaTokens } = await import("@trihards/db");
+    await db.insert(stravaTokens).values({
+      userId: "u2",
+      accessToken: "legacy-a",
+      refreshToken: "legacy-r",
+      expiresAt: 9e9,
+      updatedAt: 0,
+    }).onConflictDoUpdate({
+      target: stravaTokens.userId,
+      set: { accessToken: "legacy-a", refreshToken: "legacy-r", expiresAt: 9e9 },
+    });
+    expect((await loadStravaTokens("u2"))?.accessToken).toBe("legacy-a");
+  });
+
+  it("refreshes an expired token once for concurrent callers", async () => {
+    const { saveStravaTokens, getValidAccessToken } = await import("./strava-tokens");
+    await saveStravaTokens("u1", { accessToken: "old", refreshToken: "old-r", expiresAt: 0 });
+    refreshCalls.length = 0;
+    const tokens = await Promise.all(
+      Array.from({ length: 5 }, () => getValidAccessToken("u1")),
+    );
+    expect(refreshCalls).toEqual(["old-r"]);
+    expect(new Set(tokens)).toEqual(new Set(["access-1"]));
+  });
+});

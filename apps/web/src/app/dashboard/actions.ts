@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createLogger, TRAINING_HISTORY_WEEKS } from "@trihards/core";
+import { createLogger, syncLimiter, TRAINING_HISTORY_WEEKS } from "@trihards/core";
 import { resolveSession } from "@/lib/auth";
-import { refreshActivitiesCache } from "@/lib/strava";
+import { refreshActivitiesDeduped } from "@/lib/strava";
 
 const log = createLogger("dashboard:actions");
 
@@ -20,13 +20,26 @@ const log = createLogger("dashboard:actions");
  * the dashboard stayed broken for the length of Strava's outage. refreshActivitiesCache
  * fetches before it replaces, so a failed sync now leaves the athlete exactly
  * where they were: looking at their previous data.
+ *
+ * Gated exactly like the API routes' requireAuth (signed in AND licensed), and
+ * rate limited per user: each call is a multi-page Strava walk against a shared
+ * 100-reads/15-min budget. It joins any refresh already running for this
+ * athlete (login, daily sync, a second tab) rather than starting another, and
+ * still awaits it so the re-render shows the fresh data.
  */
 export async function refreshDashboard(): Promise<void> {
   const resolved = await resolveSession();
   if (!resolved) throw new Error("unauthorized");
+  if (!resolved.license) throw new Error("needs_license");
+
+  const limit = await syncLimiter().limit(resolved.userId);
+  if (!limit.success) {
+    log.warn("dashboard refresh rate limited", { userId: resolved.userId });
+    throw new Error("rate_limited");
+  }
 
   try {
-    await refreshActivitiesCache(resolved, TRAINING_HISTORY_WEEKS);
+    await refreshActivitiesDeduped(resolved, TRAINING_HISTORY_WEEKS);
     log.info("dashboard refresh", { athleteId: resolved.stravaAthleteId });
   } catch (err) {
     // The cache is intact — the page will re-render the data it already had.

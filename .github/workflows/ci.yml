@@ -12,6 +12,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # AGENTS.md: deploy migrates production while the OLD code is still serving,
+  # so migrations must be additive. Fail any change that ADDS a migration file
+  # containing DROP TABLE / DROP COLUMN / RENAME. Only newly added files are
+  # checked, so already-applied history never trips it. A deliberate second-
+  # deploy cleanup can opt out with a `-- allow-destructive: <reason>` line.
+  migrations-additive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reject destructive statements in new migrations
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE=$(git merge-base "$PR_BASE_SHA" HEAD)
+          else
+            BASE="$PUSH_BEFORE_SHA"
+          fi
+          # First push of a branch (all-zero before) or an unknown commit
+          # (force push): fall back to the previous commit.
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git rev-parse HEAD~1)
+          fi
+          echo "Comparing against $BASE"
+          added=$(git diff --name-only --diff-filter=A "$BASE" HEAD -- 'packages/db/migrations/*.sql')
+          if [ -z "$added" ]; then
+            echo "No new migrations."
+            exit 0
+          fi
+          status=0
+          for f in $added; do
+            echo "Checking $f"
+            if grep -qiE '^\s*--\s*allow-destructive:' "$f"; then
+              echo "::warning file=$f::destructive statements explicitly allowed"
+              continue
+            fi
+            if grep -niE '\bDROP[[:space:]]+(TABLE|COLUMN)\b|\bRENAME\b' "$f"; then
+              echo "::error file=$f::Migrations must be additive (no DROP TABLE / DROP COLUMN / RENAME): deploy migrates while the old code is still serving. Stop using the column in one deploy, remove it in the next."
+              status=1
+            fi
+          done
+          exit $status
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

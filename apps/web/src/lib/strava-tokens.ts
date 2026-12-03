@@ -3,6 +3,7 @@ import { createLogger } from "@trihards/core";
 import { getDb, stravaTokens } from "@trihards/db";
 import { refreshStravaTokens, tokensNeedRefresh } from "./strava-auth";
 import { getSession } from "./session";
+import { decryptToken, encryptToken } from "./token-crypto";
 
 const log = createLogger("strava-tokens");
 
@@ -34,7 +35,13 @@ export async function loadStravaTokens(
     })
     .from(stravaTokens)
     .where(eq(stravaTokens.userId, userId));
-  return row ?? null;
+  if (!row) return null;
+  // Legacy plaintext rows pass through; encrypted ones need TOKEN_ENCRYPTION_KEY.
+  return {
+    accessToken: decryptToken(row.accessToken),
+    refreshToken: decryptToken(row.refreshToken),
+    expiresAt: row.expiresAt,
+  };
 }
 
 export async function saveStravaTokens(
@@ -43,20 +50,24 @@ export async function saveStravaTokens(
 ): Promise<void> {
   const db = getDb();
   const now = Math.floor(Date.now() / 1000);
+  // Encrypted at rest when TOKEN_ENCRYPTION_KEY is set (see token-crypto.ts);
+  // this is also what upgrades a legacy plaintext row on its next refresh.
+  const accessToken = encryptToken(tokens.accessToken);
+  const refreshToken = encryptToken(tokens.refreshToken);
   await db
     .insert(stravaTokens)
     .values({
       userId,
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      accessToken,
+      refreshToken,
       expiresAt: tokens.expiresAt,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: stravaTokens.userId,
       set: {
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
+        accessToken,
+        refreshToken,
         expiresAt: tokens.expiresAt,
         updatedAt: now,
       },
@@ -104,6 +115,25 @@ export async function getValidAccessToken(userId: string): Promise<string> {
 
   if (!tokensNeedRefresh(current.expiresAt)) return current.accessToken;
 
+  // Single-flight per user. Strava rotates the refresh token on use, so N
+  // parallel callers (a paginated walk, the dashboard's concurrent fetches)
+  // each refreshing the same expired token would race: all but one present a
+  // refresh token that is already spent, and whichever save lands last wins.
+  const existing = inFlightTokenRefresh.get(userId);
+  if (existing) return existing;
+  const work = refreshAndSave(userId, current).finally(() => {
+    inFlightTokenRefresh.delete(userId);
+  });
+  inFlightTokenRefresh.set(userId, work);
+  return work;
+}
+
+const inFlightTokenRefresh = new Map<string, Promise<string>>();
+
+async function refreshAndSave(
+  userId: string,
+  current: AccessTokenSet,
+): Promise<string> {
   log.info("refreshing Strava token", { userId, expiresAt: current.expiresAt });
   const refreshed = await refreshStravaTokens(current.refreshToken);
   const next: AccessTokenSet = {

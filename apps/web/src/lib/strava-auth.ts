@@ -27,6 +27,8 @@ export async function refreshStravaTokens(
       grant_type: "refresh_token",
       refresh_token: refreshToken,
     }),
+    // Never let a hung token endpoint hold every Strava call behind it.
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {
