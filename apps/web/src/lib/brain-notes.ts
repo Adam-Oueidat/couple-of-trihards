@@ -389,9 +389,15 @@ export async function learnFromAthlete(
         : listed;
     const res = await anthropic.messages.create({
       model: SUMMARY_MODEL,
-      max_tokens: 1000,
+      // Thinking counts toward this cap, so it sits well above the JSON's own
+      // size. Medium effort (the model's default, stated so it is not lost on
+      // a model swap): merging and retiring notes is a judgment call.
+      max_tokens: 4000,
       system: LEARN_SYSTEM_PROMPT,
-      output_config: { format: { type: "json_schema", schema: NOTE_CHANGES_SCHEMA } },
+      output_config: {
+        effort: "medium",
+        format: { type: "json_schema", schema: NOTE_CHANGES_SCHEMA },
+      },
       messages: [
         {
           role: "user",

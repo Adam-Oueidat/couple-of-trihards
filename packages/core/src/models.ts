@@ -40,8 +40,11 @@ export const ANALYSIS_FALLBACK_MODEL =
  * Keeps the coach's memory: condenses a finished conversation into a few
  * sentences, and reads what the athlete said for standing notes. Cheap and
  * best-effort by design — see summarizeConversation and learnFromAthlete.
+ *
+ * Unlike Haiku 4.5, Haiku 5.5 thinks by default and the thinking counts toward
+ * max_tokens, so both callers set an explicit effort and leave room for it.
  */
-export const SUMMARY_MODEL = process.env.SUMMARY_MODEL ?? "claude-haiku-4-5";
+export const SUMMARY_MODEL = process.env.SUMMARY_MODEL ?? "claude-haiku-5-5";
 
 /**
  * Transcribes an uploaded plan document into structured sessions. Runs once per

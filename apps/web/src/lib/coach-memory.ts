@@ -143,7 +143,11 @@ export async function summarizeConversation(
   if (!transcript) return null;
   const res = await anthropic.messages.create({
     model: SUMMARY_MODEL,
-    max_tokens: 600,
+    // A 4-7 sentence recap is a few hundred tokens; the rest is room for
+    // thinking, which counts toward this cap. Low effort: it is condensing,
+    // not judging, and a recap cut off by the cap is thrown away below.
+    max_tokens: 4000,
+    output_config: { effort: "low" },
     system:
       "You summarize a triathlon coaching conversation for the coach's own future reference. Write 4-7 sentences in plain past tense. Capture: the topics discussed, any injuries, concerns, or goals the athlete raised, and any workouts added. Above all, record what was settled, since later advice has to stay consistent with it: what the athlete said they did or did not do (rest days taken, sessions done, skipped or swapped), what the coach advised, and what the two agreed for the coming days. Give every such fact its day. When the date of the conversation is provided, turn relative days (today, yesterday, Friday, tomorrow) into the weekday plus the calendar date, e.g. 'rested on Friday 2026-10-09', looking the date up in the calendar given with it rather than calculating it; when it is not, keep the athlete's own wording and do not guess a date. No preamble, no headings, plain text only.",
     messages: [
