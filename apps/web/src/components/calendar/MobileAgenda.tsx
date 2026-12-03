@@ -1,10 +1,11 @@
 "use client";
 
-import type { PlannedSession } from "@trihards/core";
+import type { PlannedSession, StravaActivity } from "@trihards/core";
 import type { CustomWorkout } from "@/lib/workouts";
 import { DisciplineGlyph } from "../DisciplineGlyph";
 import { DISCIPLINE_PILL } from "../discipline-pill";
 import { sessionLabel } from "./session-label";
+import { ActivityChip } from "./ActivityChip";
 import { SKIPPED_BADGE, SKIPPED_CHIP, type CalendarDayActions } from "./types";
 
 // Built once at module scope rather than per render: constructing an
@@ -22,6 +23,8 @@ export interface AgendaDay {
   sessions: PlannedSession[];
   custom: CustomWorkout[];
   done: Set<string> | undefined;
+  /** Recorded activities no planned session or custom workout accounts for. */
+  unplanned: StravaActivity[];
 }
 
 interface Props extends CalendarDayActions {
@@ -30,6 +33,7 @@ interface Props extends CalendarDayActions {
   today: string;
   /** Seed date for the add button when the month on screen is not this one. */
   agendaDefaultDate: string;
+  openActivity: (a: StravaActivity) => void;
 }
 
 /**
@@ -41,6 +45,7 @@ export function MobileAgenda({
   agendaDays,
   today,
   agendaDefaultDate,
+  openActivity,
   setForm,
   openSessionEditor,
   openWorkoutEditor,
@@ -71,7 +76,7 @@ export function MobileAgenda({
         </p>
       ) : (
         <ul className="space-y-2">
-          {agendaDays.map(({ date, dateStr, sessions, custom, done }) => {
+          {agendaDays.map(({ date, dateStr, sessions, custom, done, unplanned }) => {
             const isToday = dateStr === today;
             return (
               <li
@@ -204,7 +209,13 @@ export function MobileAgenda({
                     </div>
                   ))}
 
-                  {sessions.length === 0 && custom.length === 0 && (
+                  {unplanned.map((a) => (
+                    <div key={a.id} className="flex">
+                      <ActivityChip activity={a} onOpen={openActivity} size="agenda" />
+                    </div>
+                  ))}
+
+                  {sessions.length === 0 && custom.length === 0 && unplanned.length === 0 && (
                     <p className="text-gray-600 text-xs">Rest day</p>
                   )}
                 </div>

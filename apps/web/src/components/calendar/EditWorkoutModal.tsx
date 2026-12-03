@@ -156,7 +156,7 @@ export function EditWorkoutModal({
               type="button"
               onClick={onSave}
               disabled={editWorkoutSaving || !editWorkoutForm.name.trim()}
-              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
             >
               {editWorkoutSaving ? "Saving..." : "Save"}
             </button>

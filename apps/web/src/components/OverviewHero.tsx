@@ -7,6 +7,7 @@ import {
   formatDuration,
 } from "@trihards/core";
 import { DisciplineGlyph } from "./DisciplineGlyph";
+import { formatMetres } from "./distance";
 
 // Built once at module scope rather than per render: constructing an
 // Intl formatter is the expensive part, and these options never vary.
@@ -59,13 +60,16 @@ const TRIAD: Array<{
   label: string;
   color: string;
   value: (w: WeeklyVolume) => string;
+  /** Swims read in metres, like everywhere else in the dashboard. */
+  unit: "km" | "m";
   time: (w: WeeklyVolume) => number;
 }> = [
   {
     discipline: "swim",
     label: "Swim",
     color: "var(--swim)",
-    value: (w) => `${(w.swim / 1000).toFixed(1)}`,
+    value: (w) => formatMetres(w.swim),
+    unit: "m",
     time: (w) => w.swimTime,
   },
   {
@@ -73,6 +77,7 @@ const TRIAD: Array<{
     label: "Ride",
     color: "var(--ride)",
     value: (w) => `${w.ride.toFixed(0)}`,
+    unit: "km",
     time: (w) => w.rideTime,
   },
   {
@@ -80,6 +85,7 @@ const TRIAD: Array<{
     label: "Run",
     color: "var(--run)",
     value: (w) => `${w.run.toFixed(1)}`,
+    unit: "km",
     time: (w) => w.runTime,
   },
 ];
@@ -249,7 +255,7 @@ export function OverviewHero({ currentWeek, trainingLoad }: Props) {
                   >
                     {currentWeek ? d.value(currentWeek) : "—"}
                   </span>
-                  <span className="font-data text-xs text-gray-500">km</span>
+                  <span className="font-data text-xs text-gray-500">{d.unit}</span>
                 </div>
                 <div className="mt-1.5 font-data text-[11px] text-gray-500">
                   {currentWeek ? formatDuration(d.time(currentWeek)) : ""}

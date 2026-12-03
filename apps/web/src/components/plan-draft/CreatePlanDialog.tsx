@@ -159,7 +159,7 @@ export function CreatePlanDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="submit"
                 disabled={submitting || !prompt.trim()}
-                className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] transition-colors hover:bg-orange-400 disabled:cursor-default disabled:opacity-50"
+                className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-orange-400 disabled:cursor-default disabled:opacity-50"
               >
                 {submitting ? "Starting…" : "Build draft"}
               </button>

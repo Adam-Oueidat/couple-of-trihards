@@ -48,7 +48,7 @@ export default async function Home({
           </p>
 
           {error && (
-            <div className="mb-4 px-4 py-3 bg-red-950 border border-red-800 rounded-lg text-red-300 text-sm text-center">
+            <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm text-center">
               {error === "access_denied"
                 ? "Authorization was denied. Please try again."
                 : "Authentication failed. Please try again."}
@@ -57,7 +57,7 @@ export default async function Home({
 
           <a
             href={authUrl}
-            className="block w-full py-3 px-6 bg-orange-500 hover:bg-orange-400 text-white font-bold text-center rounded-xl transition-colors duration-200 shadow-lg"
+            className="block w-full py-3 px-6 bg-orange-500 hover:bg-orange-400 text-accent-fg font-bold text-center rounded-xl transition-colors duration-200 shadow-lg"
           >
             Connect with Strava
           </a>

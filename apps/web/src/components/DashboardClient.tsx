@@ -165,6 +165,25 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
   // What was typed into the ask bar, handed to the coach panel to send.
   const [queued, setQueued] = useState<{ id: number; text: string } | null>(null);
   const [ask, setAsk] = useState("");
+  // Phone only: the ask bar tucks away while the athlete scrolls down through
+  // a page and comes back the moment they scroll up, so it never sits on top
+  // of the card they are reading.
+  const [askTucked, setAskTucked] = useState(false);
+  const [askFocused, setAskFocused] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    function onScroll() {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      if (Math.abs(dy) < 8) return;
+      setAskTucked(dy > 0 && y > 80);
+      lastY = y;
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  // Typing in it, or holding a half-written question, keeps it in view.
+  const askHidden = askTucked && !askFocused && ask.trim() === "";
   const [refreshKey, setRefreshKey] = useState(0);
   const [pending, startTransition] = useTransition();
 
@@ -367,7 +386,9 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
           </button>
         </header>
 
-        <main className="mx-auto max-w-[1080px] px-4 pb-44 pt-6 md:px-8 md:pb-28 md:pt-8">
+        {/* Bottom padding clears the phone tab bar plus the ask bar (and the
+            home indicator), so the last card can always scroll fully into view. */}
+        <main className="mx-auto max-w-[1080px] px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] pt-6 md:px-8 md:pb-28 md:pt-8">
           {tab !== "feed" && (
             <h1 className="mb-6 font-display text-4xl font-bold uppercase leading-none tracking-wide text-white">
               {TAB_TITLES[tab]}
@@ -457,29 +478,31 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             setAsk("");
             openCoach(text || undefined);
           }}
-          className={`fixed inset-x-4 bottom-[84px] z-30 mx-auto flex max-w-[1016px] items-center gap-2 rounded-[14px] border border-gray-800 bg-gray-900 py-2 pl-4 pr-2 shadow-2xl shadow-black/40 md:bottom-5 md:left-[calc(220px+2rem)] md:right-8 ${
+          className={`fixed inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[1016px] items-center gap-2 rounded-[14px] border border-gray-800 bg-gray-900 py-2 pl-4 pr-2 shadow-2xl shadow-black/40 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none md:bottom-5 md:left-[calc(220px+2rem)] md:right-8 ${
             coachOpen ? "hidden" : ""
-          }`}
+          } ${askHidden ? "max-md:pointer-events-none max-md:translate-y-[calc(100%+72px)] max-md:opacity-0" : ""}`}
         >
           <input
             value={ask}
             onChange={(e) => setAsk(e.target.value)}
+            onFocus={() => setAskFocused(true)}
+            onBlur={() => setAskFocused(false)}
             aria-label="Ask your coach"
             placeholder="Ask your coach anything…"
-            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-base text-white placeholder-gray-500 focus:outline-none md:text-sm"
           />
-          {/* Back into the conversation without having to ask something new. */}
+          {/* Back into the conversation without having to ask something new.
+              On a phone the Coach tab in the bar below does this instead. */}
           <button
             type="button"
             onClick={() => openCoach()}
-            className="cursor-pointer rounded-[10px] border border-gray-800 px-3 py-2 text-sm font-medium text-gray-400 transition-colors hover:border-gray-600 hover:text-white"
+            className="cursor-pointer rounded-[10px] border border-gray-800 px-3 py-2 text-sm font-medium text-gray-400 transition-colors hover:border-gray-600 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-500 max-md:hidden"
           >
-            <span className="sm:hidden">Chat</span>
-            <span className="hidden sm:inline">Open chat</span>
+            Open chat
           </button>
           <button
             type="submit"
-            className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] transition-colors hover:bg-orange-400"
+            className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
           >
             Ask
           </button>
@@ -492,10 +515,15 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
         className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-gray-800 bg-gray-950/95 px-2 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 backdrop-blur md:hidden"
       >
         {PRIMARY.map((item) => (
-          <TabButton key={item.id} active={tab === item.id} onClick={() => go(item.id)}>
+          <TabButton key={item.id} active={tab === item.id && !coachOpen} onClick={() => go(item.id)}>
             {item.label}
           </TabButton>
         ))}
+        {/* The coach is a panel, not a page, but on a phone it earns a tab: the
+            same entry the sidebar's "Coach chat" gives on desktop. */}
+        <TabButton active={coachOpen} onClick={() => openCoach()}>
+          Coach
+        </TabButton>
       </nav>
 
       {/* Coach panel: mounted on the first open and kept mounted after, so the
@@ -529,7 +557,7 @@ function NavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-orange-500 ${
         active ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-900 hover:text-white"
       }`}
     >
@@ -553,7 +581,7 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex cursor-pointer flex-col items-center gap-1 px-2 py-1 text-[11px] font-semibold ${
+      className={`flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-orange-500 ${
         active ? "text-white" : "text-gray-500"
       }`}
     >

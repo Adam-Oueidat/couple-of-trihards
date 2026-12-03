@@ -266,7 +266,7 @@ export function EditSessionModal({
               type="button"
               onClick={onSave}
               disabled={editSessionSaving}
-              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
             >
               {editSessionSaving ? "Saving..." : "Save"}
             </button>

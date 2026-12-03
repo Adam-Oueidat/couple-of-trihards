@@ -115,7 +115,7 @@ export function PlanCompleteCard({
             type="button"
             onClick={() => onViewChange(view === "notDone" ? "none" : "notDone")}
             aria-expanded={view === "notDone"}
-            className="cursor-pointer rounded-[10px] border border-red-500/40 bg-red-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-red-300 transition-colors hover:border-red-500/70 hover:bg-red-500/20"
+            className="cursor-pointer rounded-[10px] border border-red-500/40 bg-red-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-red-400 transition-colors hover:border-red-500/70 hover:bg-red-500/20"
           >
             {view === "notDone" ? "Hide not done" : `Show ${notDone} not done`}
           </button>

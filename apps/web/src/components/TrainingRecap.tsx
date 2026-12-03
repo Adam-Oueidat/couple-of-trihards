@@ -94,7 +94,7 @@ export function TrainingRecap({ block, plan, quality }: Props) {
                 onClick={() => setView(key)}
                 className={`cursor-pointer rounded-md px-3 py-1 font-display text-[12px] uppercase tracking-wider transition-colors ${
                   active === key
-                    ? "bg-orange-500 text-[var(--accent-fg)]"
+                    ? "bg-orange-500 text-accent-fg"
                     : "text-gray-500 hover:text-white"
                 }`}
               >

@@ -111,7 +111,7 @@ export function AdjustPanel({ onPlanChange }: { onPlanChange: (plan: TrainingPla
 
       {adj && adj.status !== "applied" && (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-orange-500 px-3.5 py-2.5 text-sm font-medium text-[var(--accent-fg)]">{adj.request}</p>
+          <p className="max-w-[80%] self-end rounded-[14px] rounded-br-[4px] bg-orange-500 px-3.5 py-2.5 text-sm font-medium text-accent-fg">{adj.request}</p>
           {adj.status === "pending" && <p className="animate-pulse self-start text-sm text-gray-500">Your coach is looking at your plan…</p>}
           {adj.status === "failed" && <p className="self-start text-sm text-[var(--err)]">{adj.error}</p>}
           {adj.status === "ready" && adj.result && (
@@ -142,7 +142,7 @@ export function AdjustPanel({ onPlanChange }: { onPlanChange: (plan: TrainingPla
               )}
               <div className="flex justify-end gap-2">
                 <button type="button" disabled={busy} onClick={() => act("discard")} className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 hover:border-gray-600 disabled:opacity-50">Discard</button>
-                <button type="button" disabled={busy || !checked?.changes.length} onClick={() => act("apply")} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] hover:bg-orange-400 disabled:opacity-50">Apply changes</button>
+                <button type="button" disabled={busy || !checked?.changes.length} onClick={() => act("apply")} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:opacity-50">Apply changes</button>
               </div>
             </>
           )}
@@ -169,7 +169,7 @@ export function AdjustPanel({ onPlanChange }: { onPlanChange: (plan: TrainingPla
             placeholder={adj?.status === "ready" ? 'Reply to refine, e.g. "keep one short run with strides"' : "What's changed? The coach will propose updates to your upcoming sessions."}
             className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
           />
-          <button type="submit" disabled={busy || !text.trim()} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
+          <button type="submit" disabled={busy || !text.trim()} className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-orange-400 disabled:cursor-default disabled:opacity-50">
             {adj?.status === "ready" ? "Send" : "Ask"}
           </button>
         </form>

@@ -26,6 +26,7 @@ import {
   formatTime,
   type DetailResponse,
 } from "./activity-detail/format";
+import { formatSwimMetres } from "./distance";
 import { AnalysisPanel } from "./activity-detail/AnalysisPanel";
 import { SummaryStats } from "./activity-detail/SummaryStats";
 import { SportMetrics } from "./activity-detail/SportMetrics";
@@ -108,7 +109,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
             label: "Distance",
             value:
               discipline === "swim"
-                ? `${activity.distance.toFixed(0)} m`
+                ? formatSwimMetres(activity.distance)
                 : `${(activity.distance / 1000).toFixed(2)} km`,
           },
         ]
