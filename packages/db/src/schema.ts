@@ -134,17 +134,22 @@ export const analyses = sqliteTable(
   (t) => [uniqueIndex("analyses_user_activity_uq").on(t.userId, t.activityId)],
 );
 
-export const goals = sqliteTable("goals", {
-  id: text("id").primaryKey(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  text: text("text").notNull(),
-  createdAt: createdAt(),
-  // Unix seconds when the athlete archived it: done with, but kept to look
-  // back on. Null while the goal is active.
-  archivedAt: integer("archived_at"),
-});
+export const goals = sqliteTable(
+  "goals",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    // Unix seconds when the athlete archived it: done with, but kept to look
+    // back on. Null while the goal is active.
+    archivedAt: integer("archived_at"),
+  },
+  // Every read is "this athlete's goals".
+  (t) => [index("goals_user_idx").on(t.userId)],
+);
 
 export const customWorkouts = sqliteTable(
   "custom_workouts",
@@ -194,6 +199,13 @@ export const planOverrides = sqliteTable(
     type: text("type"),
     km: real("km"),
     durationMin: integer("duration_min"),
+    // The training_plans row the session belonged to when the override was
+    // written. Session ids are slugs of (date, name), so a later plan can hold
+    // a session with the same id; an override whose plan_id names another
+    // plan is ignored rather than applied to it. Null on rows written before
+    // this column existed: those keep matching by session id alone. Not a
+    // foreign key, so deleting a plan never cascades into the overrides.
+    planId: text("plan_id"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.sessionId] })],
 );

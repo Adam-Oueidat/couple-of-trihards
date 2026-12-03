@@ -3,6 +3,7 @@ import {
   estimateTSS,
   formatSecondsAsClock,
   getDiscipline,
+  isEnduranceDiscipline,
   localToday,
   type TrainingLoadPoint,
 } from "./training";
@@ -21,7 +22,8 @@ import {
   scheduledSessions,
 } from "./schedule";
 import { estimateRunThreshold, type RunThreshold } from "./threshold";
-import { shiftDays, type ZoneModel } from "./quality";
+import { type ZoneModel } from "./quality";
+import { daysBetween, shiftDays } from "./dates";
 import type { TriDiscipline } from "./recap";
 import type { QualityProfile } from "./quality-recap";
 import {
@@ -162,11 +164,6 @@ const LONG_RUN_INTERVAL_DAYS = 9;
 /** A discipline untouched this long has started detraining. */
 const DISCIPLINE_STALE_DAYS = 10;
 
-function daysBetween(from: string, to: string): number {
-  return Math.round(
-    (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000,
-  );
-}
 
 function dayOf(a: StravaActivity): string {
   return a.start_date_local.split("T")[0];
@@ -258,7 +255,12 @@ export function readAthleteState(input: SuggestInput): AthleteState {
   // A completed activity is judged by the load it actually carried; a calendar
   // session by what it is. That second test is what catches a short, sharp
   // interval session whose load alone would not look hard.
-  const hardAct = recent.find((a) => isHard(a, medianTss));
+  // Only a swim, ride or run can be the hard day to recover from: a long hike
+  // or a heavy lifting session can carry a big suffer score, but it is not the
+  // kind of hard day that should push the next interval session back.
+  const hardAct = recent.find(
+    (a) => isEnduranceDiscipline(getDiscipline(a)) && isHard(a, medianTss),
+  );
   const hardSession = counted.find(isHardSession);
   const lastHard = later(
     hardAct ? { name: hardAct.name, date: dayOf(hardAct), scheduled: false } : null,
@@ -376,6 +378,26 @@ function runAnchor(state: AthleteState): ThresholdAnchor {
 
 export function easyRun(state: AthleteState): SuggestedSession {
   return buildEasyRun(round(state.medianEasyKm ?? 8, 0.5), runAnchor(state));
+}
+
+/**
+ * The easy version of a sport, at the athlete's usual volume: an easy run,
+ * spin or swim. What a hard session of that sport is swapped for.
+ */
+export function easySessionFor(
+  discipline: TriDiscipline,
+  state: AthleteState,
+  ftp: number | null = null,
+): SuggestedSession {
+  if (discipline === "run") return easyRun(state);
+  if (discipline === "ride") {
+    return buildEasySession(
+      "ride",
+      state.medianRideMin ?? 60,
+      ftp ? { kind: "ftp", watts: ftp } : EFFORT_ANCHOR,
+    );
+  }
+  return buildEasySession("swim", (state.medianSwimKm ?? 1.5) * 1000);
 }
 
 function buildEasyRun(km: number, threshold: ThresholdAnchor): SuggestedSession {

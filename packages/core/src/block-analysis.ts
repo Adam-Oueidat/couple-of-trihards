@@ -9,11 +9,11 @@ import {
 import {
   aerobicRuns,
   bucketHistogram,
-  shiftDays,
   MIN_HR_COVERAGE,
   type ZoneModel,
 } from "./quality";
 import type { QualityProfile } from "./quality-recap";
+import { daysBetween, shiftDays } from "./dates";
 
 /**
  * Block-over-block comparison of easy running, for the coach.
@@ -187,12 +187,7 @@ function inWindow(date: string, w: BlockWindow): boolean {
 }
 
 function daysInclusive(w: BlockWindow): number {
-  return (
-    Math.round(
-      (Date.parse(`${w.to}T00:00:00Z`) - Date.parse(`${w.from}T00:00:00Z`)) /
-        86_400_000,
-    ) + 1
-  );
+  return daysBetween(w.from, w.to) + 1;
 }
 
 /**

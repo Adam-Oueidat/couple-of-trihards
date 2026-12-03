@@ -1,6 +1,6 @@
 import { SESSION_TYPES, type RawTrainingPlan } from "./plan";
+import { daysBetween, mondayOf } from "./dates";
 import {
-  mondayOf,
   WEEKDAYS,
   type DraftModelOutput,
   type DraftPhase,
@@ -121,9 +121,7 @@ export function draftToModelOutput(draft: DraftShape): DraftModelOutput {
     sessions: [],
   }));
   for (const s of draft.plan.sessions) {
-    const days = Math.round(
-      (new Date(`${s.date}T00:00:00Z`).getTime() - new Date(`${firstMonday}T00:00:00Z`).getTime()) / 86_400_000,
-    );
+    const days = daysBetween(firstMonday, s.date);
     const week = weeks[Math.floor(days / 7)];
     if (!week) continue;
     week.sessions.push({

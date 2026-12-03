@@ -1,13 +1,14 @@
 import { localToday } from "./training";
-import { shiftDays } from "./quality";
+import { shiftDays } from "./dates";
 import type { SessionWithStatus } from "./plan";
 import {
+  disciplineOf,
   isHardSession,
   isPending,
   scheduledSessions,
 } from "./schedule";
 import {
-  easyRun,
+  easySessionFor,
   readAthleteState,
   weekdayOf,
   type SuggestedSession,
@@ -25,7 +26,8 @@ import {
 
 /**
  * - `move`: reschedule the other session to a day with room around it.
- * - `ease`: keep it on the calendar as skipped, and put an easy run there.
+ * - `ease`: keep it on the calendar as skipped, and put an easy session of
+ *   its own sport there (an easy spin for a ride, an easy run for a run).
  * - `replace`: the pick takes its place (same day only).
  * - `keep`: leave everything as it is.
  */
@@ -116,7 +118,14 @@ export function findScheduleConflicts(
     today,
   });
   const raceDate = input.plan?.raceDate ?? null;
-  const easy = easyRun(readAthleteState(input));
+  const state = readAthleteState(input);
+  const ftp = input.athlete?.ftp ?? null;
+  // The swap keeps the clashing session's sport: a hard ride eases to an easy
+  // spin, not to a run the athlete never planned.
+  const easyFor = (s: SessionWithStatus) => {
+    const sport = disciplineOf(s);
+    return easySessionFor(sport === "ride" || sport === "swim" ? sport : "run", state, ftp);
+  };
 
   const relations: Record<string, ScheduleConflict["relation"]> = {
     [shiftDays(date, -1)]: "day-before",
@@ -174,9 +183,11 @@ export function findScheduleConflicts(
           });
         }
       }
+      const easy = easyFor(s);
+      const sportWord = easy.discipline === "ride" ? "ride" : easy.discipline === "swim" ? "swim" : "run";
       options.push({
         action: "ease",
-        label: "Swap for an easy run",
+        label: `Swap for an easy ${sportWord}`,
         detail:
           source === "plan"
             ? `"${s.name}" stays on the plan as skipped, and ${easy.name} goes on ${day} instead.`

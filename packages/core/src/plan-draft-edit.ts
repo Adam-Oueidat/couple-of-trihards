@@ -1,4 +1,4 @@
-import { buildTrainingPlan, type RawPlannedSession, type RawTrainingPlan } from "./plan";
+import { buildTrainingPlan, sessionSlug, uniqueSessionName, type RawPlannedSession, type RawTrainingPlan } from "./plan";
 import { WEEKDAYS, type PlanRequest } from "./plan-agent";
 
 /**
@@ -70,9 +70,12 @@ export function applyDraftEdit(plan: RawTrainingPlan, edit: DraftEdit, request: 
     if (request.unavailableDays?.includes(day)) throw new Error("You said you can't train that day.");
     // Same rule as expandDraft: two sessions with one name on one day would
     // share an id, and so share their edits once saved.
-    const taken = new Set(sessions.filter((_, i) => i !== index && sessions[i].date === edit.date).map((s) => s.name));
-    let name = session.name;
-    for (let n = 2; taken.has(name); n++) name = `${session.name} (${n})`;
+    // Compared by slug, which is what the id is: "Easy run" and "easy run!"
+    // collide even though the names differ.
+    const taken = new Set(
+      sessions.filter((s, i) => i !== index && s.date === edit.date).map((s) => sessionSlug(s.date, s.name)),
+    );
+    const name = uniqueSessionName(edit.date, session.name, taken);
     sessions.splice(index, 1);
     const moved: RawPlannedSession = { ...session, date: edit.date, name };
     // Stored plans are in date order; a moved session goes after the others on its new day.

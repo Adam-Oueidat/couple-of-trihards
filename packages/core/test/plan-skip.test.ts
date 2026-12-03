@@ -3,11 +3,11 @@ import {
   applyPlanOverrides,
   matchSessions,
   planWeeks,
-  SEED_PLAN,
   getWeekStart,
   type PlanOverrideMap,
   type StravaActivity,
 } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 // An athlete can mark a planned session skipped and say why. That is a
 // different thing from removing it: a removed session leaves the plan entirely,

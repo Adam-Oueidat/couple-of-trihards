@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   matchSessions,
   planWeeks,
-  SEED_PLAN,
   getWeekStart,
   type CustomWorkoutInput,
   type PlanOverride,
   type PlanOverrideMap,
 } from "../src";
+import { SEED_PLAN } from "../src/seed-plan";
 
 // Regression: the calendar can "Remove" (hide) a plan session and add custom
 // workouts, but the plan tab used to ignore both — hidden sessions still showed

@@ -1,6 +1,7 @@
 import { StravaActivity, AthleteZones } from "./types/strava";
 import { getDiscipline, isEnduranceDiscipline, localToday, formatSecondsAsClock, formatDuration } from "./training";
 import { BLOCK_DAYS } from "./recap";
+import { shiftDays } from "./dates";
 import type { Insight, InsightTone } from "./recap";
 import {
   bucketHistogram,
@@ -8,7 +9,6 @@ import {
   observedMaxHr,
   paceAtHrBand,
   resolveZoneModel,
-  shiftDays,
   summaryZones,
   sumHistograms,
   workoutKey,

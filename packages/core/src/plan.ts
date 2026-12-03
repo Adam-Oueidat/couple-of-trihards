@@ -1,6 +1,6 @@
-import seedPlanData from "./data/runna-plan.json" with { type: "json" };
 import { StravaActivity } from "./types/strava";
-import { activityDay, getDiscipline, getWeekStart, localToday } from "./training";
+import { daysBetween, shiftDays } from "./dates";
+import { getDiscipline, getWeekStart, localToday } from "./training";
 import type { TrainingDiscipline } from "./recap";
 
 export type SessionType =
@@ -114,17 +114,71 @@ function planDefaultDiscipline(discipline: string): TrainingDiscipline {
   return discipline === "ride" || discipline === "swim" ? discipline : "run";
 }
 
-function sessionSlug(date: string, name: string): string {
+/**
+ * The id a session's (date, name) derives. Case and punctuation fold away, so
+ * "Easy Run" and "easy run!" on one day derive the same slug: anything that
+ * keeps ids unique has to compare slugs, not raw names.
+ */
+export function sessionSlug(date: string, name: string): string {
   return `${date}-${name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")}`;
 }
 
+/**
+ * `name`, or the first of `name (2)`, `name (3)`… (or `name (suffix)`,
+ * `name (suffix 2)`… when a suffix is given) whose slug on `date` is not in
+ * `taken`. The chosen slug is added to `taken`, so calling this for every new
+ * session in turn never hands two of them the same id.
+ */
+export function uniqueSessionName(
+  date: string,
+  name: string,
+  taken: Set<string>,
+  suffix?: string,
+): string {
+  let candidate = name;
+  for (let n = 1; taken.has(sessionSlug(date, candidate)); n++) {
+    candidate = suffix
+      ? `${name} (${n === 1 ? suffix : `${suffix} ${n}`})`
+      : `${name} (${n + 1})`;
+  }
+  taken.add(sessionSlug(date, candidate));
+  return candidate;
+}
+
+/**
+ * One id per session. A session keeps its plain slug whenever that slug is its
+ * own, which is every session in a plan without a collision, so ids already
+ * stored in plan_overrides keep matching. Only the second (third…) session
+ * sharing a slug gets a suffix, and the suffix skips any slug another session
+ * already derives on its own: "Easy run" twice beside an "Easy run 2" gives
+ * `-easy-run`, `-easy-run-2` (the real one) and `-easy-run-3`.
+ */
+function sessionIds(sessions: { date: string; name: string }[]): string[] {
+  const slugs = sessions.map((s) => sessionSlug(s.date, s.name));
+  const taken = new Set(slugs);
+  const assigned = new Set<string>();
+  return slugs.map((slug) => {
+    if (!assigned.has(slug)) {
+      assigned.add(slug);
+      return slug;
+    }
+    let n = 2;
+    while (taken.has(`${slug}-${n}`)) n++;
+    const id = `${slug}-${n}`;
+    taken.add(id);
+    assigned.add(id);
+    return id;
+  });
+}
+
 // Materialise an authored/stored plan into the shape the views consume: every
 // session gains the stable slug id (date + name) that plan_overrides keys on,
 // plus an `originalDate` so a moved session can always be reset.
 export function buildTrainingPlan(raw: RawTrainingPlan): TrainingPlan {
+  const ids = sessionIds(raw.sessions);
   return {
     name: raw.name,
     source: raw.source,
@@ -132,8 +186,8 @@ export function buildTrainingPlan(raw: RawTrainingPlan): TrainingPlan {
     startDate: raw.startDate,
     raceDate: raw.raceDate,
     raceName: raw.raceName,
-    sessions: raw.sessions.map((s) => ({
-      id: sessionSlug(s.date, s.name),
+    sessions: raw.sessions.map((s, i) => ({
+      id: ids[i],
       date: s.date,
       originalDate: s.date,
       name: s.name,
@@ -145,20 +199,6 @@ export function buildTrainingPlan(raw: RawTrainingPlan): TrainingPlan {
     })),
   };
 }
-
-/**
- * The bundled Runna plan, kept ONLY as an explicit seed for the one-time
- * backfill that assigns it to the athlete it was actually written for
- * (packages/db/scripts/backfill-seed-plan.ts).
- *
- * It is deliberately NOT a runtime default. Every plan-aware function below
- * takes the athlete's plan as a required parameter, so no read path can hand
- * this plan to an athlete who never uploaded it. Serving it as a fallback is
- * what let one athlete's sessions surface in another athlete's coaching.
- */
-export const SEED_PLAN: TrainingPlan = buildTrainingPlan(
-  seedPlanData as RawTrainingPlan,
-);
 
 /**
  * The plan's sessions, each carrying its sport. buildTrainingPlan already sets
@@ -209,6 +249,8 @@ export interface SessionWithStatus extends PlannedSession {
   /** Minutes of same-sport activity on the day, when the session is graded by time. */
   actualMin?: number;
   matchedActivity?: string;
+  /** Ids of the activities credited to this session; each activity credits one session at most. */
+  matchedActivityIds?: number[];
   isCustom?: boolean;
 }
 
@@ -267,43 +309,53 @@ export function matchSessions(
   const dateStatus = (date: string): SessionStatus =>
     date === today ? "today" : date > today ? "upcoming" : "missed";
 
-  const planResults: SessionWithStatus[] = sessions.map((session) => {
-    // Skipped is decided before anything else, and deliberately outranks even
-    // `today`/`upcoming`: the athlete has stated they are not doing this one,
-    // which is a fact about the session, not a function of the date. Grading it
-    // against a same-day activity would also be wrong in both directions — a
-    // swap ("skipped the run, swam instead") is not a completed run, and an
-    // easy shakeout on the same day is not a half-finished interval session.
-    if (session.skipped) return { ...session, status: "skipped" as const };
-
-    const acts = byDayDiscipline.get(`${session.date}|${session.discipline}`) ?? [];
-    const grade = gradeSession(session, acts);
-    if (grade) return { ...session, ...grade, matchedActivity: acts[0].name };
-    return { ...session, status: dateStatus(session.date) };
-  });
-
   // Custom workouts the athlete added on the calendar (any discipline), graded
   // exactly like plan sessions so they sit in the same lists.
-  const customResults: SessionWithStatus[] = customWorkouts.map((w) => {
-    const base: SessionWithStatus = {
-      id: w.id,
-      date: w.date,
-      originalDate: w.date,
-      name: w.name,
-      // `type` is run-plan-specific and unused for custom rows (the UI shows
-      // `discipline` instead); "easy" is a benign placeholder to satisfy the type.
-      type: "easy",
-      km: w.distanceKm ?? 0,
-      discipline: w.discipline,
-      ...(w.durationMin ? { durationMin: w.durationMin } : {}),
-      isCustom: true,
-      status: "upcoming",
-    };
-    const acts = byDayDiscipline.get(`${w.date}|${w.discipline}`) ?? [];
-    const grade = gradeSession(base, acts);
-    if (grade) return { ...base, ...grade, matchedActivity: acts[0].name };
-    return { ...base, status: dateStatus(w.date) };
-  });
+  const customBases: SessionWithStatus[] = customWorkouts.map((w) => ({
+    id: w.id,
+    date: w.date,
+    originalDate: w.date,
+    name: w.name,
+    // `type` is run-plan-specific and unused for custom rows (the UI shows
+    // `discipline` instead); "easy" is a benign placeholder to satisfy the type.
+    type: "easy",
+    km: w.distanceKm ?? 0,
+    discipline: w.discipline,
+    ...(w.durationMin ? { durationMin: w.durationMin } : {}),
+    isCustom: true,
+    status: "upcoming",
+  }));
+
+  // Skipped is decided before anything else, and deliberately outranks even
+  // `today`/`upcoming`: the athlete has stated they are not doing this one,
+  // which is a fact about the session, not a function of the date. Grading it
+  // against a same-day activity would also be wrong in both directions — a
+  // swap ("skipped the run, swam instead") is not a completed run, and an
+  // easy shakeout on the same day is not a half-finished interval session. So
+  // a skipped session takes no activity, and leaves the day's to the others.
+  const credited = allocateActivities(
+    [...sessions.filter((s) => !s.skipped), ...customBases],
+    byDayDiscipline,
+  );
+
+  const grade = (session: PlannedSession): SessionWithStatus => {
+    const acts = credited.get(session) ?? [];
+    const g = gradeSession(session, acts);
+    if (g) {
+      return {
+        ...session,
+        ...g,
+        matchedActivity: acts[0].name,
+        matchedActivityIds: acts.map((a) => a.id),
+      };
+    }
+    return { ...session, status: dateStatus(session.date) };
+  };
+
+  const planResults: SessionWithStatus[] = sessions.map((session) =>
+    session.skipped ? { ...session, status: "skipped" as const } : grade(session),
+  );
+  const customResults: SessionWithStatus[] = customBases.map(grade);
 
   return [...planResults, ...customResults].sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
@@ -311,14 +363,60 @@ export function matchSessions(
 }
 
 /**
+ * Which same-day, same-sport activities each session is graded against.
+ *
+ * An activity credits one session at most. A day with one session of a sport
+ * gives it every activity of that sport (a run recorded in two halves is still
+ * one run). A day with several (an easy swim in the morning, a main set in the
+ * evening) hands them out biggest first: the session with the largest target
+ * takes the largest remaining activity, and the smallest session takes what is
+ * left. Without this one long ride "completed" both of the day's rides.
+ */
+function allocateActivities(
+  sessions: PlannedSession[],
+  byDayDiscipline: Map<string, StravaActivity[]>,
+): Map<PlannedSession, StravaActivity[]> {
+  const groups = new Map<string, PlannedSession[]>();
+  for (const s of sessions) {
+    const key = `${s.date}|${s.discipline}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+  const out = new Map<PlannedSession, StravaActivity[]>();
+  for (const [key, group] of groups) {
+    const pool = [...(byDayDiscipline.get(key) ?? [])];
+    if (pool.length === 0) continue;
+    // Stable sorts: ties keep the plan's (then the athlete's) order.
+    const ordered = [...group].sort((a, b) => estimateSessionMinutes(b) - estimateSessionMinutes(a));
+    const bySize = [...pool].sort((a, b) => b.moving_time - a.moving_time);
+    ordered.forEach((s, i) => {
+      if (bySize.length === 0) return;
+      if (i === ordered.length - 1) {
+        // The last session takes the rest, in the order they were recorded.
+        const left = new Set(bySize);
+        out.set(s, pool.filter((a) => left.has(a)));
+        bySize.length = 0;
+      } else {
+        out.set(s, [bySize.shift()!]);
+      }
+    });
+  }
+  return out;
+}
+
+/**
  * Minutes a session is planned to take. A session with no duration is
  * estimated from its distance at an easy pace, and one with neither from its
- * sport, so a km-only run still counts toward a week's planned time.
+ * sport (30 min for strength, 45 for anything else), so a km-only run still
+ * counts toward a week's planned time.
+ *
+ * The one estimate in core: the plan weeks, the draft preview and the expected
+ * load of a scheduled session all read minutes from here. A durationMin of 0
+ * means "not given", as it does everywhere a plan is parsed.
  */
 export function estimateSessionMinutes(s: {
   discipline: TrainingDiscipline;
   km: number;
-  durationMin?: number;
+  durationMin?: number | null;
 }): number {
   if (s.durationMin) return s.durationMin;
   if (s.km <= 0) return s.discipline === "strength" ? 30 : 45;
@@ -390,8 +488,11 @@ export function planWeeks(
   }
   const sportOf = (week: PlanWeek, d: TrainingDiscipline) => (week.sports[d] ??= emptySport());
 
-  // Days with a session of each sport: a skipped one included, as matchSessions
-  // does not grade it but the athlete may still have trained that sport that day.
+  // Days with a session of each sport the athlete still meant to do. A skipped
+  // session is left out on purpose: it stays planned (its minutes count above),
+  // but the athlete said they did not do it, so whatever they trained that day
+  // in its sport was something else, and counts as extra rather than as the
+  // plan done. matchSessions agrees: a skipped session takes no activity.
   const plannedDays = new Set<string>();
   for (const s of sessions) {
     const week = weeks.get(weekOf(s.date))!;
@@ -451,11 +552,6 @@ function roundSport(t: SportWeek) {
   for (const k of ["plannedKm", "dueKm", "doneKm", "extraKm"] as const) t[k] = Math.round(t[k] * 10) / 10;
 }
 
-function shiftDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Planned km per discipline for the week starting `weekStart` (a Monday), with
@@ -496,11 +592,13 @@ export function getCurrentWeekSessions(
   );
 }
 
-/** Whole days from `today` to the race — negative once the race has passed. */
+/**
+ * Whole days from `today` to the race — negative once the race has passed.
+ * Counted on UTC dates: two local noons either side of a DST change are 23 or
+ * 25 hours apart, which Math.ceil turned into an extra day.
+ */
 function raceDayDelta(trainingPlan: TrainingPlan, today: string): number {
-  const race = new Date(trainingPlan.raceDate + "T12:00:00");
-  const now = new Date(today + "T12:00:00");
-  return Math.ceil((race.getTime() - now.getTime()) / 86400000);
+  return daysBetween(today, trainingPlan.raceDate);
 }
 
 // Takes a non-null plan by design: "days until race" is meaningless without
@@ -592,12 +690,6 @@ const MISDATE_FULL_RATIO = 0.8;
 // leaving a session they actually ran marked as missed.
 const MISDATE_PARTIAL_RATIO = 0.4;
 
-function shiftDate(date: string, days: number): string {
-  const d = new Date(date + "T12:00:00");
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split("T")[0];
-}
-
 export function findMisdatedSessions(
   trainingPlan: TrainingPlan | null,
   activities: StravaActivity[],
@@ -627,8 +719,7 @@ export function findMisdatedSessions(
   // offered as the rescue for the neighbouring day's.
   const claimed = new Set<number>();
   for (const s of graded) {
-    if (s.status !== "completed" && s.status !== "partial") continue;
-    for (const act of byDate.get(`${s.date}|${s.discipline}`) ?? []) claimed.add(act.id);
+    for (const id of s.matchedActivityIds ?? []) claimed.add(id);
   }
 
   const found: MisdatedSession[] = [];
@@ -648,7 +739,7 @@ export function findMisdatedSessions(
 
     for (const offset of offsets) {
       const onDay = (
-        byDate.get(`${shiftDate(session.date, offset)}|${session.discipline}`) ?? []
+        byDate.get(`${shiftDays(session.date, offset)}|${session.discipline}`) ?? []
       ).filter((act) => !claimed.has(act.id));
       // Distance when the session prescribes it, time when it prescribes only
       // minutes, and nothing to go on otherwise.

@@ -1,4 +1,5 @@
-import { buildTrainingPlan, estimateSessionMinutes, type RawPlannedSession, type RawTrainingPlan, type SessionType, SESSION_TYPES } from "./plan";
+import { buildTrainingPlan, estimateSessionMinutes, uniqueSessionName, type RawPlannedSession, type RawTrainingPlan, type SessionType, SESSION_TYPES } from "./plan";
+import { addDays, mondayOf, weeksBetween } from "./dates";
 import { parseRawTrainingPlan } from "./plan-schema";
 import type { TrainingDiscipline } from "./recap";
 import { expectedSessionTss } from "./schedule";
@@ -77,24 +78,7 @@ export function parsePlanRequest(input: unknown, today: string): PlanRequest {
 // ---------------------------------------------------------------------------
 // Dates
 
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Monday of the week containing `date`. */
-export function mondayOf(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const dow = d.getUTCDay() || 7;
-  return addDays(date, 1 - dow);
-}
-
-/** Plan weeks from the start's Monday through the end date, inclusive. */
-export function weeksBetween(start: string, end: string): number {
-  const ms = new Date(`${mondayOf(end)}T00:00:00Z`).getTime() - new Date(`${mondayOf(start)}T00:00:00Z`).getTime();
-  return Math.round(ms / (7 * 86_400_000)) + 1;
-}
+// addDays, mondayOf and weeksBetween live in ./dates, shared with the rest of core.
 
 // ---------------------------------------------------------------------------
 // What the model writes
@@ -225,11 +209,9 @@ export function expandDraft(output: DraftModelOutput, request: PlanRequest): Exp
       if (offset < 0) { dropped++; continue; }
       const date = addDays(firstMonday, w * 7 + offset);
       if (date < request.startDate || date > lastDay || blocked.has(s.day)) { dropped++; continue; }
-      // Two sessions with the same name on one day would share an id and so
-      // share their edits; the second gets told apart.
-      let name = (s.name ?? "").trim().slice(0, 110) || "Session";
-      if (seen.has(`${date}|${name}`)) name = `${name} (2)`;
-      seen.add(`${date}|${name}`);
+      // Two sessions whose names slug alike on one day would share an id and
+      // so share their edits; each later one gets the next free "(n)".
+      const name = uniqueSessionName(date, (s.name ?? "").trim().slice(0, 110) || "Session", seen);
       sessions.push({
         date,
         name,

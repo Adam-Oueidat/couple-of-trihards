@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./types": "./src/types/strava.ts"
+    "./types": "./src/types/strava.ts",
+    "./seed-plan": "./src/seed-plan.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -3,6 +3,7 @@ import {
   bucketHistogram,
   buildHrHistogram,
   hrZone,
+  HR_HIST_LEN,
   HR_HIST_MIN,
   observedMaxHr,
   resolveZoneModel,
@@ -170,7 +171,7 @@ describe("bucketHistogram", () => {
   const model = resolveZoneModel(REAL_ZONES, 200);
 
   it("re-buckets a stored histogram under the current zone model", () => {
-    const hist = new Array(131).fill(0);
+    const hist = new Array(HR_HIST_LEN).fill(0);
     hist[120 - HR_HIST_MIN] = 100; // Z1
     hist[150 - HR_HIST_MIN] = 200; // Z2
     hist[170 - HR_HIST_MIN] = 50;  // Z3
@@ -181,16 +182,46 @@ describe("bucketHistogram", () => {
   });
 
   it("is all zeros with no zone model, rather than inventing a split", () => {
-    const hist = new Array(131).fill(0);
+    const hist = new Array(HR_HIST_LEN).fill(0);
     hist[150 - HR_HIST_MIN] = 200;
     expect(bucketHistogram(hist, resolveZoneModel(null, null)).total).toBe(0);
   });
 });
 
+describe("histograms below 90 bpm and legacy rows", () => {
+  const model = resolveZoneModel(REAL_ZONES, 200);
+
+  it("keeps time under 90 bpm instead of dropping it as a dropout", () => {
+    const hist = buildHrHistogram(stream([70, 70, 70], [0, 1, 2]));
+    expect(hist!.seconds[70 - HR_HIST_MIN]).toBeGreaterThan(0);
+  });
+
+  it("still treats an implausibly low reading as a dropout", () => {
+    const hist = buildHrHistogram(stream([20, 20, 20], [0, 1, 2]));
+    expect(hist!.seconds.every((s) => s === 0)).toBe(true);
+  });
+
+  it("rounds a fractional heart rate into a real bucket", () => {
+    const hist = buildHrHistogram(stream([139.6, 139.6], [0, 1]));
+    expect(hist!.seconds).toHaveLength(HR_HIST_LEN);
+    expect(hist!.seconds[140 - HR_HIST_MIN]).toBeGreaterThan(0);
+    expect(Object.keys(hist!.seconds).every((k) => Number.isInteger(Number(k)))).toBe(true);
+  });
+
+  it("reads a histogram stored on the old 90 bpm layout at the right heart rates", () => {
+    const legacy = new Array(131).fill(0);
+    legacy[150 - 90] = 200; // 150 bpm under the old layout: Z2
+    const zt = bucketHistogram(legacy, model);
+    expect(zt.seconds).toEqual([0, 200, 0, 0, 0]);
+    const sum = sumHistograms([legacy]);
+    expect(sum[150 - HR_HIST_MIN]).toBe(200);
+  });
+});
+
 describe("sumHistograms", () => {
   it("adds many sessions bucket by bucket", () => {
-    const a = new Array(131).fill(0);
-    const b = new Array(131).fill(0);
+    const a = new Array(HR_HIST_LEN).fill(0);
+    const b = new Array(HR_HIST_LEN).fill(0);
     a[10] = 5;
     b[10] = 7;
     b[20] = 3;

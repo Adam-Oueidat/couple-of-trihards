@@ -1,6 +1,8 @@
 import { StravaActivity } from "./types/strava";
+import { addDays, daysBetween } from "./dates";
 import {
   estimateTSS,
+  formatDuration,
   getDiscipline,
   getWeekStart,
   localToday,
@@ -148,19 +150,6 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-/**
- * Step a calendar date by whole days in UTC.
- *
- * Deliberately UTC rather than local: stepping with the local setDate/getDate
- * across a DST boundary keeps the wall clock and drifts the cursor off
- * midnight, which eventually drops or duplicates a day. The same reasoning as
- * the day walk in calcTrainingLoad.
- */
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().split("T")[0];
-}
 
 /** ISO dates compare correctly as strings, so the window test is a string test. */
 function inWindow(day: string, start: string, end: string): boolean {
@@ -451,11 +440,10 @@ export interface PlanRecap {
   skips: { reason: string; count: number }[];
 }
 
+// Start to race in whole weeks, rounded: a recap headline ("a 16-week plan"),
+// not the Monday-to-Monday count weeksBetween gives for laying out a calendar.
 function planWeeks(startDate: string, raceDate: string): number {
-  const ms =
-    new Date(raceDate + "T12:00:00").getTime() -
-    new Date(startDate + "T12:00:00").getTime();
-  return Math.max(1, Math.round(ms / (7 * 24 * 3600 * 1000)));
+  return Math.max(1, Math.round(daysBetween(startDate, raceDate) / 7));
 }
 
 /**
@@ -619,11 +607,8 @@ function pct(now: number, before: number): number | null {
   return Math.round(((now - before) / before) * 100);
 }
 
-function hours(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
+// formatDuration rounds before splitting, so 119.6 min reads "2h 0m", never "1h 60m".
+const hours = formatDuration;
 
 const DISCIPLINE_LABEL: Record<TrainingDiscipline, string> = {
   swim: "Swim",

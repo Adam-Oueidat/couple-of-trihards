@@ -205,6 +205,78 @@ describe("skip round-trip", () => {
   });
 });
 
+describe("overrides are tied to the plan they were written for", () => {
+  // Two plans that both hold "Easy run" on the same day, so the session id is
+  // the same in each: the case a slug id cannot tell apart on its own.
+  const plan = (name: string, startDate: string) => ({
+    name,
+    source: "Test",
+    discipline: "run" as const,
+    startDate,
+    raceDate: "2026-07-01",
+    raceName: "",
+    sessions: [
+      { date: "2026-05-04", name: "Easy run", type: "easy" as const, km: 8 },
+      { date: "2026-06-01", name: "Long run", type: "long" as const, km: 20 },
+    ],
+  });
+  const ID = "2026-05-04-easy-run";
+
+  async function athlete(stravaAthleteId: number) {
+    const { getDb, users } = await import("@trihards/db");
+    const [u] = await getDb().insert(users).values({ stravaAthleteId }).returning({ id: users.id });
+    return u.id;
+  }
+
+  async function upload(uid: string, p: ReturnType<typeof plan>, createdAt: number) {
+    const { getDb, trainingPlans } = await import("@trihards/db");
+    const [row] = await getDb()
+      .insert(trainingPlans)
+      .values({ userId: uid, ...p, createdAt })
+      .returning({ id: trainingPlans.id });
+    return row.id;
+  }
+
+  it("records the plan and stops applying the override once a new plan replaces it", async () => {
+    const uid = await athlete(7001);
+    await upload(uid, plan("Old", "2026-05-01"), 1000);
+    await setOverride(uid, { sessionId: ID, originalDate: "2026-05-04", newDate: "2026-05-04", hidden: true });
+    expect((await getOverrides(uid))[ID]?.hidden).toBe(true);
+
+    // A new plan from the same start: none of the old one is carried, and its
+    // own "Easy run" must not inherit the old one's removal.
+    await upload(uid, plan("New", "2026-05-01"), 2000);
+    expect((await getOverrides(uid))[ID]).toBeUndefined();
+  });
+
+  it("keeps applying an override to a session carried over from the previous plan", async () => {
+    const uid = await athlete(7002);
+    await upload(uid, plan("Old", "2026-05-01"), 1000);
+    await setOverride(uid, { sessionId: ID, originalDate: "2026-05-04", newDate: "2026-05-05" });
+    // The new plan starts later, so the old plan's 05-04 session is still on the schedule.
+    await upload(uid, { ...plan("New", "2026-05-20"), sessions: plan("New", "").sessions.slice(1) }, 2000);
+    expect((await getOverrides(uid))[ID]?.newDate).toBe("2026-05-05");
+  });
+
+  it("still applies legacy rows written before plan_id existed", async () => {
+    const uid = await athlete(7003);
+    await upload(uid, plan("Only", "2026-05-01"), 1000);
+    // No plan id: what every row written before the column existed looks like.
+    await setOverride(uid, { sessionId: ID, originalDate: "2026-05-04", newDate: "2026-05-06" }, null);
+    await upload(uid, plan("Next", "2026-05-01"), 2000);
+    expect((await getOverrides(uid))[ID]?.newDate).toBe("2026-05-06");
+  });
+
+  it("re-tags the row when the session is edited again under the new plan", async () => {
+    const uid = await athlete(7004);
+    await upload(uid, plan("Old", "2026-05-01"), 1000);
+    await setOverride(uid, { sessionId: ID, originalDate: "2026-05-04", newDate: "2026-05-05" });
+    await upload(uid, plan("New", "2026-05-01"), 2000);
+    await setOverride(uid, { sessionId: ID, originalDate: "2026-05-04", newDate: "2026-05-07" });
+    expect((await getOverrides(uid))[ID]?.newDate).toBe("2026-05-07");
+  });
+});
+
 describe("validateOverrideInput", () => {
   const base = { sessionId: "s", originalDate: DATE, newDate: DATE };
 
