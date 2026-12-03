@@ -3,9 +3,14 @@
 import { formatDuration, type ActivityMetrics, type RideMetrics } from "@trihards/core";
 import { SummaryStats, type SummaryStat } from "./SummaryStats";
 import { formatPaceValue } from "./format";
+import { powerZoneOf, zoneColor, zoneInk } from "./zones";
 
 function rideStats(m: RideMetrics): SummaryStat[] {
   const est = m.powerSource === "estimated" ? " (est.)" : "";
+  // Power figures take the colour of the zone they sit in, when there is an
+  // FTP to place them against.
+  const ink = (watts: number | null | undefined) =>
+    m.ftp && watts != null ? zoneInk(powerZoneOf(watts, m.ftp)) : undefined;
   return [
     ...(m.avgPower != null
       ? [
@@ -15,12 +20,20 @@ function rideStats(m: RideMetrics): SummaryStat[] {
               m.normalizedPower != null
                 ? `${m.avgPower} / ${m.normalizedPower} W${est}`
                 : `${m.avgPower} W${est}`,
+            tones: [ink(m.avgPower), ink(m.normalizedPower)],
           },
         ]
       : []),
     ...(m.maxPower ? [{ label: "Max power", value: `${m.maxPower} W` }] : []),
     ...(m.intensityFactor != null
-      ? [{ label: "IF / TSS", value: `${m.intensityFactor.toFixed(2)} / ${m.tss ?? "-"}` }]
+      ? [
+          {
+            label: "IF / TSS",
+            value: `${m.intensityFactor.toFixed(2)} / ${m.tss ?? "-"}`,
+            // IF is a fraction of FTP, so it has a zone; TSS is a load, not an intensity.
+            tones: [zoneInk(powerZoneOf(m.intensityFactor, 1))],
+          },
+        ]
       : []),
     ...(m.wattsPerKg != null ? [{ label: "W/kg", value: m.wattsPerKg.toFixed(2) }] : []),
     ...(m.workKj != null ? [{ label: "Work", value: `${m.workKj} kJ` }] : []),
@@ -49,15 +62,6 @@ function runStats(m: Extract<ActivityMetrics, { kind: "run" }>): SummaryStat[] {
 }
 
 /** Coggan zone colours, easy to hard. */
-const POWER_ZONE_COLORS = [
-  "#6b7280",
-  "#3b82f6",
-  "#22c55e",
-  "#eab308",
-  "#f97316",
-  "#ef4444",
-  "#a855f7",
-];
 
 function PowerZones({ zones }: { zones: NonNullable<RideMetrics["powerZones"]> }) {
   const total = zones.reduce((a, z) => a + z.seconds, 0);
@@ -70,7 +74,7 @@ function PowerZones({ zones }: { zones: NonNullable<RideMetrics["powerZones"]> }
           z.seconds > 0 ? (
             <div
               key={z.zone}
-              style={{ width: `${(z.seconds / total) * 100}%`, background: POWER_ZONE_COLORS[z.zone - 1] }}
+              style={{ width: `${(z.seconds / total) * 100}%`, background: zoneColor(z.zone) }}
               title={`Z${z.zone} ${z.name}`}
             />
           ) : null,
@@ -87,7 +91,7 @@ function PowerZones({ zones }: { zones: NonNullable<RideMetrics["powerZones"]> }
               <span
                 aria-hidden
                 className="size-2 rounded-full"
-                style={{ background: POWER_ZONE_COLORS[z.zone - 1] }}
+                style={{ background: zoneColor(z.zone) }}
               />
               <span className="text-gray-400">
                 Z{z.zone} {z.name}

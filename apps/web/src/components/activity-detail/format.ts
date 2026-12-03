@@ -8,6 +8,8 @@ export interface DetailResponse {
   analysis: { text: string; createdAt: string } | null;
   /** Ride or run metrics; null for other sports. */
   metrics: ActivityMetrics | null;
+  /** Lower bound of each of the athlete's five heart-rate zones, or null if unknown. */
+  hrZoneFloors?: number[] | null;
 }
 
 export interface ChartPoint {
