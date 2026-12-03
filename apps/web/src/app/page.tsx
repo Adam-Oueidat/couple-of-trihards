@@ -21,7 +21,7 @@ export default async function Home({
     <main className="flex min-h-screen items-center justify-center bg-gray-950 px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-8">
-          <h1 className="font-display text-6xl font-bold uppercase leading-none tracking-wide text-white">
+          <h1 className="font-display text-6xl font-semibold uppercase leading-none text-white">
             Tri<span className="text-orange-500">Log</span>
           </h1>
           <p className="mt-3 text-lg leading-snug text-gray-400">
@@ -29,7 +29,7 @@ export default async function Home({
           </p>
         </div>
 
-        <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-6 shadow-2xl sm:p-8">
+        <div className="rounded-2xl border border-gray-700 bg-gray-900 p-6 sm:p-8">
           <ThresholdMotif caption="A suggested run: 4 × 4 min just over threshold" />
 
           <p className="mt-6 mb-6 text-sm leading-relaxed text-gray-300">
@@ -38,16 +38,16 @@ export default async function Home({
           </p>
 
           {error && (
-            <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm text-center">
+            <div className="mb-4 rounded-lg border border-red-500/40 px-4 py-3 text-sm text-red-400">
               {error === "access_denied"
-                ? "Authorization was denied. Please try again."
-                : "Authentication failed. Please try again."}
+                ? "Strava access was declined. Connect again to continue."
+                : "Strava sign-in failed. Try connecting again."}
             </div>
           )}
 
           <a
             href={authUrl}
-            className="block w-full py-3 px-6 bg-orange-500 hover:bg-orange-400 text-accent-fg font-bold text-center rounded-xl transition-colors duration-200 shadow-lg"
+            className="btn btn-primary btn-lg w-full"
           >
             Connect with Strava
           </a>
@@ -55,13 +55,13 @@ export default async function Home({
             // Dev server only: signs in a made-up athlete on generated data.
             <a
               href="/api/dev/login"
-              className="mt-3 block w-full rounded-[10px] border border-dashed border-gray-700 px-6 py-2.5 text-center text-sm text-gray-400 transition-colors hover:border-gray-600 hover:text-white"
+              className="btn btn-quiet mt-2 w-full"
             >
               Dev: sign in as a test athlete
             </a>
           )}
 
-          <p className="text-gray-600 text-xs text-center mt-4">
+          <p className="mt-4 text-center text-xs text-gray-500">
             Read-only Strava access · No tracking ·{" "}
             <Link href="/privacy" className="underline-offset-2 hover:text-gray-300 hover:underline">
               Privacy

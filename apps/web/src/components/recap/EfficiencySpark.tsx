@@ -40,8 +40,8 @@ export function EfficiencySpark({ trend }: { trend: EfficiencyTrend }) {
 
   if (values.length < 2) {
     return (
-      <p className="font-data text-[11px] text-gray-600">
-        Not enough easy runs with heart rate to plot a trend yet.
+      <p className="meta">
+        Not enough easy runs with heart rate to plot a trend yet
       </p>
     );
   }
@@ -51,10 +51,10 @@ export function EfficiencySpark({ trend }: { trend: EfficiencyTrend }) {
   return (
     <div>
       <div className="flex items-end justify-between gap-4">
-        <span className="font-display text-2xl leading-none tabular-nums text-gray-500">
+        <span className="font-data text-2xl leading-none tabular-nums text-gray-500">
           {trend.early.toFixed(1)}
         </span>
-        <div className="relative h-[56px] flex-1" style={{ height: H }}>
+        <div className="relative h-14 flex-1" style={{ height: H }}>
           <svg
             className="h-full w-full"
             viewBox="0 0 100 100"
@@ -74,13 +74,13 @@ export function EfficiencySpark({ trend }: { trend: EfficiencyTrend }) {
           </svg>
         </div>
         <span
-          className="font-display text-2xl leading-none tabular-nums"
+          className="font-data text-2xl leading-none tabular-nums"
           style={{ color: rising ? "var(--ok)" : "var(--warn)" }}
         >
           {trend.late.toFixed(1)}
         </span>
       </div>
-      <div className="mt-1.5 flex justify-between font-data text-[10px] uppercase tracking-wider text-gray-600">
+      <div className="meta mt-2 flex justify-between">
         <span>Earliest weeks</span>
         <span>{trend.weekly.length} weeks of easy running</span>
         <span>Now</span>

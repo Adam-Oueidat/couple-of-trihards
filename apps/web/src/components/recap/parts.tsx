@@ -45,13 +45,13 @@ export function InfoHint({
         tabIndex={0}
         role="note"
         aria-label={text}
-        className="flex h-[13px] w-[13px] cursor-help items-center justify-center rounded-full border border-gray-700 text-[9px] font-semibold leading-none text-gray-500 transition-colors hover:border-gray-500 hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+        className="flex size-4 cursor-help items-center justify-center rounded-full border border-gray-700 text-xs font-medium leading-none text-gray-500 transition-colors duration-150 ease-[var(--ease-out)] hover:border-gray-500 hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
       >
         i
       </span>
       <span
         aria-hidden
-        className={`pointer-events-none absolute top-full z-20 mt-2 w-max max-w-[240px] rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-[12px] font-normal normal-case leading-snug tracking-normal text-gray-300 opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none ${
+        className={`pointer-events-none absolute top-full z-20 mt-2 w-max max-w-[240px] rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 font-sans text-xs font-normal leading-snug text-gray-300 opacity-0 shadow-lg transition-opacity duration-150 ease-[var(--ease-out)] group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none ${
           align === "right" ? "right-0" : "left-0"
         }`}
       >
@@ -82,21 +82,21 @@ export function Readout({
 }) {
   return (
     <div className="min-w-0">
-      <div className="font-data text-[10px] uppercase tracking-wider text-gray-600">
+      <div className="meta">
         {label}
         {hint && <InfoHint text={hint} align={hintAlign} />}
       </div>
-      <div className="mt-1.5 flex items-baseline gap-1">
+      <div className="mt-2 flex items-baseline gap-1">
         <span
-          className="font-display text-[28px] font-semibold leading-none tabular-nums truncate"
+          className="font-data text-2xl font-medium leading-none tabular-nums truncate"
           style={{ color: tone ? TONE_VAR[tone] : "var(--text-primary)" }}
         >
           {value}
         </span>
-        {unit && <span className="font-data text-xs text-gray-500">{unit}</span>}
+        {unit && <span className="meta">{unit}</span>}
       </div>
       {note && (
-        <div className="mt-1.5 font-data text-[11px] leading-tight text-gray-500">
+        <div className="meta mt-2">
           {note}
         </div>
       )}
@@ -145,13 +145,14 @@ export function MeterBar({
   const pct = Math.max(0, Math.min(1, fraction)) * 100;
   return (
     <div
-      className="h-1.5 w-full overflow-hidden rounded-full"
+      className="h-1.5 w-full overflow-hidden rounded-sm"
       style={{ background: "var(--inset)" }}
       title={title}
     >
+      {/* Scaled rather than sized, so a change animates transform, not width. */}
       <div
-        className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
-        style={{ width: `${pct}%`, background: color }}
+        className="h-full w-full origin-left transition-transform duration-300 ease-[var(--ease-out)] motion-reduce:transition-none"
+        style={{ transform: `scaleX(${pct / 100})`, background: color }}
       />
     </div>
   );
@@ -168,22 +169,19 @@ export function MeterBar({
 export function Reads({ insights }: { insights: Insight[] }) {
   if (insights.length === 0) return null;
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {insights.map((insight) => (
         <div key={insight.id} className="flex gap-3">
           <span
-            className="mt-[3px] w-[3px] flex-shrink-0 rounded-full"
+            className="mt-1 w-[3px] flex-shrink-0 rounded-sm"
             style={{ background: TONE_VAR[insight.tone] }}
             aria-hidden
           />
           <div className="min-w-0">
-            <p
-              className="font-display text-[15px] font-semibold leading-snug"
-              style={{ color: TONE_VAR[insight.tone] }}
-            >
+            <p className="text-sm font-medium leading-snug text-white">
               {insight.headline}
             </p>
-            <p className="mt-0.5 text-[13px] leading-snug text-gray-500">
+            <p className="mt-1 text-[13px] leading-snug text-gray-500">
               {insight.detail}
             </p>
           </div>
@@ -195,5 +193,5 @@ export function Reads({ insights }: { insights: Insight[] }) {
 
 /** A hairline rule between zones of a dense card. */
 export function Rule({ className = "" }: { className?: string }) {
-  return <div className={`h-px bg-gray-800 ${className}`} aria-hidden />;
+  return <div className={`h-px bg-gray-700 ${className}`} aria-hidden />;
 }

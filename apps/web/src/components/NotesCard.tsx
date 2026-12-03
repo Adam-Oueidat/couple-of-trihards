@@ -48,15 +48,15 @@ export function NotesCard() {
   }
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-5">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5">
       <SectionLabel className="mb-1">What your coach remembers</SectionLabel>
-      <p className="text-gray-600 text-xs mb-4 pl-[14px]">
+      <p className="text-gray-500 text-[13px] mb-4">
         Things you have told the coach that it keeps in mind for every chat, analysis and plan.
         Remove one that is wrong, or tell the coach what has changed.
       </p>
 
       {data && notes.length === 0 && (
-        <p className="pl-[14px] text-sm text-gray-500">
+        <p className="text-sm text-gray-500">
           Nothing yet. Mention an injury, the days you can train or the kit you have, and the
           coach will remember it.
         </p>
@@ -67,11 +67,11 @@ export function NotesCard() {
           {notes.map((n) => (
             <li
               key={n.id}
-              className="group flex items-start gap-3 rounded-lg border border-gray-800 bg-gray-950/50 px-3 py-2"
+              className="group flex items-start gap-3 rounded-lg border border-gray-700 bg-gray-950/50 px-3 py-2"
             >
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-gray-200">{n.text}</p>
-                <p className="font-data text-[11px] text-gray-600">
+                <p className="meta">
                   {KIND_LABEL[n.kind]} · said {SAID_FMT.format(new Date(`${n.notedOn}T00:00:00Z`))}
                   {n.rulesOut.length > 0 &&
                     ` · no ${n.rulesOut.join(", ")}${n.until ? ` until ${n.until}` : ""}`}
@@ -83,7 +83,7 @@ export function NotesCard() {
                 disabled={removing === n.id}
                 title="Forget this"
                 aria-label={`Forget: ${n.text}`}
-                className="flex-shrink-0 cursor-pointer text-sm text-gray-600 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-40 [@media(hover:none)]:opacity-100"
+                className="flex-shrink-0 cursor-pointer px-1 text-sm text-gray-500 opacity-0 transition-[opacity,color] hover:text-[var(--err)] group-hover:opacity-100 group-focus-within:opacity-100 disabled:opacity-40 [@media(hover:none)]:opacity-100"
               >
                 ×
               </button>

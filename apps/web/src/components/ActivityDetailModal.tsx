@@ -49,7 +49,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
     fetcher,
     { revalidateOnFocus: false },
   );
-  const error = loadError ? "Could not load activity details." : null;
+  const error = loadError ? "Could not load activity details" : null;
   // A saved analysis arrives with the detail payload; a streaming one replaces
   // it the moment runAnalysis starts. Deriving rather than seeding state in an
   // effect keeps the streaming value winning without an ordering dance.
@@ -143,13 +143,13 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
         onClick={onClose}
         className="absolute inset-0 bg-black/70 cursor-default"
       />
-      <div className="relative bg-gray-900 border border-gray-800 rounded-[14px] w-full max-w-3xl max-h-[85vh] overflow-y-auto">
-        <div className="sticky top-0 bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-start justify-between gap-4">
+      <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-gray-900 border-b border-gray-700 px-6 py-4 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-white font-bold text-lg leading-tight">
+            <h2 className="text-white font-medium text-lg leading-tight">
               {activity.name}
             </h2>
-            <p className="text-gray-500 text-xs mt-0.5">
+            <p className="meta mt-1">
               {DETAIL_DATE_FMT.format(activityDay(activity.start_date_local))}
               {detail?.device_name ? ` · ${detail.device_name}` : ""}
             </p>
@@ -157,7 +157,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-white text-sm px-3 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 transition-colors cursor-pointer flex-shrink-0"
+            className="btn btn-secondary btn-sm flex-shrink-0"
           >
             Close
           </button>
@@ -166,7 +166,7 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
         <div className="p-6 space-y-6">
           {error && <p className="text-red-400 text-sm">{error}</p>}
           {!data && !error && (
-            <p className="text-gray-500 text-sm animate-pulse">Loading details...</p>
+            <p className="text-gray-500 text-sm">Loading details…</p>
           )}
 
           {detail?.description && (
@@ -207,17 +207,15 @@ export function ActivityDetailModal({ activity, onClose }: Props) {
 
           {detail?.best_efforts && detail.best_efforts.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-                Best Efforts
-              </h3>
+              <h3 className="label mb-2">Best efforts</h3>
               <div className="flex flex-wrap gap-2">
                 {detail.best_efforts.map((e) => (
                   <span
                     key={e.name}
-                    className="px-3 py-1.5 rounded-full border border-gray-700 bg-gray-950/60 text-xs"
+                    className="inline-flex h-8 items-center gap-2 px-3 rounded-lg border border-gray-700 bg-gray-800 text-[13px]"
                   >
-                    <span className="text-gray-400">{e.name}</span>{" "}
-                    <span className="text-white font-semibold">{formatTime(e.moving_time)}</span>
+                    <span className="text-gray-400">{e.name}</span>
+                    <span className="text-white font-data tabular-nums">{formatTime(e.moving_time)}</span>
                   </span>
                 ))}
               </div>

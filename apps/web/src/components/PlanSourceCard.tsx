@@ -56,7 +56,7 @@ function RacePill({ plan }: { plan: TrainingPlan }) {
   const noRace = plan.raceName === "";
   if (noRace) {
     return (
-      <Pill className="border-gray-700 bg-gray-800 text-gray-400">
+      <Pill>
         {phase.state === "upcoming"
           ? `Ends in ${phase.days} ${phase.days === 1 ? "day" : "days"}`
           : phase.state === "raceDay"
@@ -68,7 +68,7 @@ function RacePill({ plan }: { plan: TrainingPlan }) {
 
   if (phase.state === "raceDay") {
     return (
-      <Pill className="border-orange-500/40 bg-orange-500/20 text-orange-300">
+      <Pill className="border-orange-500/40 text-orange-400">
         Race day
       </Pill>
     );
@@ -76,14 +76,14 @@ function RacePill({ plan }: { plan: TrainingPlan }) {
 
   if (phase.state === "complete") {
     return (
-      <Pill className="border-gray-700 bg-gray-800 text-gray-400">
+      <Pill>
         {phase.days === 1 ? "Raced yesterday" : `Raced ${phase.days} days ago`}
       </Pill>
     );
   }
 
   return (
-    <Pill className="border-orange-500/30 bg-orange-500/15 text-orange-400">
+    <Pill className="text-gray-300">
       Race in {phase.days} {phase.days === 1 ? "day" : "days"}
     </Pill>
   );
@@ -98,9 +98,7 @@ function Pill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-        className || "border-gray-700 text-gray-500"
-      }`}
+      className={`tag ${className}`}
     >
       {children}
     </span>
@@ -165,27 +163,27 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
         setError(null);
         setOpen(true);
       }}
-      className="px-4 py-2 rounded-[10px] border border-gray-700 text-gray-300 hover:border-gray-600 hover:text-white text-sm font-semibold transition-colors cursor-pointer"
+      className="btn btn-secondary"
     >
       Upload a plan
     </button>
   );
   // Two ways in, side by side: bring a plan you have, or have the coach write one.
   const planActions = (
-    <div className="flex flex-wrap gap-2">
+    <>
       {uploadButton}
       <button
         type="button"
         onClick={onCreate}
-        className="px-4 py-2 rounded-[10px] bg-orange-500 text-accent-fg hover:bg-orange-400 text-sm font-semibold transition-colors cursor-pointer"
+        className="btn btn-primary"
       >
         Create with coach
       </button>
-    </div>
+    </>
   );
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-5">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5">
       {plan && summary ? (
         <>
           <SectionLabel
@@ -198,26 +196,27 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
 
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
-              <h3 className="font-display text-xl uppercase tracking-wide text-white leading-tight truncate">
+              <h3 className="text-lg font-medium text-white leading-snug truncate">
                 {summary.name}
               </h3>
-              <p className="text-gray-500 text-xs mt-1">
+              <p className="meta mt-1">
                 {summary.raceName ? `${summary.raceName} · ${formatDate(summary.raceDate)}` : `Ends ${formatDate(summary.raceDate)}`}
               </p>
 
               <div className="flex flex-wrap items-center gap-2 mt-3">
                 <PlanDisciplinePill discipline={summary.discipline} />
-                <Pill>{summary.sessionCount} sessions</Pill>
-                <Pill>{summary.source}</Pill>
+                <span className="meta">
+                  {summary.sessionCount} sessions · {summary.source}
+                </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={removePlan}
                 disabled={removing}
-                className="text-sm font-medium text-gray-500 hover:text-red-400 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="btn btn-quiet"
               >
                 {removing ? "Removing…" : "Remove"}
               </button>
@@ -225,7 +224,7 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
             </div>
           </div>
 
-          <p className="text-gray-600 text-xs mt-4">
+          <p className="text-gray-500 text-[13px] mt-4">
             Uploading again makes the new plan your calendar. Earlier plans are
             kept — remove this one to go back to the plan before it.
           </p>
@@ -235,17 +234,17 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
           <SectionLabel>Training plan</SectionLabel>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
-              <h3 className="font-display text-xl uppercase tracking-wide text-white leading-tight">
+              <h3 className="text-lg font-medium text-white leading-snug">
                 No plan yet
               </h3>
-              <p className="text-gray-500 text-xs mt-1 max-w-md">
+              <p className="text-gray-400 text-sm mt-1 max-w-md">
                 Upload the plan your coach or training app gave you and every
                 session lands on your calendar, dated. Until then your calendar
                 shows only the workouts you add yourself, and your coach works
                 from your training data alone.
               </p>
             </div>
-            {planActions}
+            <div className="flex flex-wrap gap-2">{planActions}</div>
           </div>
         </>
       )}
@@ -258,18 +257,18 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
             onClick={() => setOpen(false)}
             className="absolute inset-0 bg-black/70 cursor-default"
           />
-          <div className="relative bg-gray-900 border border-gray-800 rounded-[14px] w-full max-w-md p-7">
+          <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6">
             <button
               type="button"
               aria-label="Close"
               onClick={() => setOpen(false)}
-              className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-md text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
             >
               ×
             </button>
-            <h3 className="text-white font-bold mb-1 pr-8">Upload a plan</h3>
-            <p className="text-gray-500 text-xs mb-5">
-              Every session in the document lands on your calendar, dated.
+            <h3 className="text-base text-white font-medium mb-1 pr-8">Upload a plan</h3>
+            <p className="text-gray-400 text-[13px] mb-5">
+              Every session in the document lands on your calendar, dated
             </p>
 
             <label
@@ -284,7 +283,7 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
                 const file = e.dataTransfer.files?.[0];
                 if (file && !uploading) void upload(file);
               }}
-              className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center transition-colors ${
+              className={`flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center transition-colors ${
                 uploading ? "cursor-wait" : "cursor-pointer"
               } ${
                 dragging
@@ -306,20 +305,16 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
               />
               {uploading ? (
                 <>
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse motion-reduce:animate-none"
-                    aria-hidden
-                  />
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-medium text-white">
                     Reading your plan…
                   </span>
                   <span className="text-xs text-gray-500">
-                    This takes up to a minute for a full training block.
+                    This takes up to a minute for a full training block
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-medium text-white">
                     Drop your plan here, or choose a file
                   </span>
                   <span className="text-xs text-gray-500">
@@ -329,7 +324,7 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
               )}
             </label>
 
-            {error && <p className="text-red-400 text-xs mt-4">{error}</p>}
+            {error && <p className="text-red-400 text-[13px] mt-4">{error}</p>}
           </div>
         </div>
       )}
@@ -340,13 +335,13 @@ export function PlanSourceCard({ plan, summary, onPlanChange, uploadOpen, onUplo
 function PlanDisciplinePill({ discipline }: { discipline: string }) {
   // A multi-sport plan has no one sport to badge; its sessions carry their own.
   if (discipline === "multi") {
-    return <Pill className="border-orange-500/30 bg-orange-500/10 text-orange-400">Multi-sport</Pill>;
+    return <Pill>Multi-sport</Pill>;
   }
   const resolved: Discipline =
     discipline === "ride" || discipline === "swim" ? discipline : "run";
   return (
-    <Pill className={DISCIPLINE_PILL[resolved] ?? ""}>
-      <DisciplineGlyph discipline={resolved} size={11} />
+    <Pill className={`capitalize ${DISCIPLINE_PILL[resolved] ?? ""}`}>
+      <DisciplineGlyph discipline={resolved} size={12} />
       {discipline}
     </Pill>
   );

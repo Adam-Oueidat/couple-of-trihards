@@ -40,23 +40,18 @@ const DISCIPLINE_COLOR: Record<TriDiscipline, string> = {
  * the rules do not have, and invites an athlete to compare 62 against 68 as if
  * the difference meant something.
  */
+// Quiet text tags: the firmness reads in the words and in how bright the text
+// is, not in a coloured pill.
 const PRIORITY: Record<SuggestionPriority, { label: string; cls: string }> = {
-  "do-this": {
-    label: "Do this",
-    cls: "border-orange-500/50 bg-orange-500/10 text-orange-300",
-  },
-  "good-option": {
-    label: "Good option",
-    cls: "border-gray-700 bg-gray-800 text-gray-300",
-  },
-  optional: { label: "If you want", cls: "border-gray-800 bg-gray-950 text-gray-500" },
+  "do-this": { label: "Do this", cls: "text-white" },
+  "good-option": { label: "Good option", cls: "text-gray-300" },
+  optional: { label: "If you want", cls: "text-gray-500" },
 };
 
 const DAY_FMT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const WEEKDAY_FMT = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
 
-const STEP_BTN =
-  "cursor-pointer rounded-md border border-gray-800 px-2 py-0.5 font-data text-[12px] text-gray-400 transition-colors hover:border-gray-700 hover:text-white disabled:cursor-default disabled:opacity-30";
+const STEP_BTN = "btn btn-secondary btn-sm min-w-8 px-2";
 
 /** A hard pick waiting on the athlete's answer to what it clashes with. */
 interface Pending {
@@ -185,16 +180,16 @@ export function NextUpTab({ context }: { context?: string } = {}) {
 
   if (error) {
     return (
-      <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-6">
-        <p className="text-sm text-gray-500">Could not work out what to suggest.</p>
+      <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-6">
+        <p className="text-sm text-gray-500">Could not work out what to suggest</p>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-6">
-        <p className="animate-pulse text-sm text-gray-500">Reading your training…</p>
+      <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-6">
+        <p className="text-sm text-gray-500">Reading your training…</p>
       </div>
     );
   }
@@ -240,9 +235,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
                 key={i}
                 className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 max-sm:grid-cols-1 max-sm:gap-0.5"
               >
-                <span className="font-data text-[11px] uppercase tracking-wider text-gray-600">
-                  {step.label}
-                </span>
+                <span className="text-[13px] text-gray-500">{step.label}</span>
                 <span className="text-[13px] text-gray-300">{step.detail}</span>
               </div>
             ))}
@@ -267,11 +260,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
               type="button"
               onClick={() => addToCalendar(s)}
               disabled={adding !== null || state === viewing}
-              className={`cursor-pointer rounded-[10px] px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-default disabled:opacity-60 ${
-                isLead
-                  ? "bg-orange-500 text-accent-fg hover:bg-orange-400"
-                  : "border border-gray-700 text-gray-300 hover:border-gray-600 hover:text-white"
-              }`}
+              className={`btn ${isLead ? "btn-primary" : "btn-secondary"}`}
             >
               {adding === s.id ? "Adding…" : state === viewing ? "On your calendar" : "Add to calendar"}
             </button>
@@ -280,13 +269,13 @@ export function NextUpTab({ context }: { context?: string } = {}) {
                 type="button"
                 onClick={() => setOpenId(showSteps ? null : `${s.id}:steps`)}
                 aria-expanded={showSteps}
-                className="cursor-pointer text-sm text-gray-500 transition-colors hover:text-white"
+                className="btn btn-quiet"
               >
                 {showSteps ? "Hide steps" : "Show steps"}
               </button>
             )}
             {state === "error" && (
-              <span className="font-data text-[11px] text-[var(--err)]">Could not add it. Try again.</span>
+              <span className="text-xs text-[var(--err)]">Could not add it. Try again</span>
             )}
           </div>
         )}
@@ -313,10 +302,10 @@ export function NextUpTab({ context }: { context?: string } = {}) {
       {/* The feed's day divider for this section. It names the day being
           viewed, so it has to live here with the stepper that changes it. */}
       <div className="flex items-center gap-3 pt-2">
-        <span className="shrink-0 font-data text-[12px] uppercase tracking-[0.1em] text-gray-500">
+        <h2 className="label shrink-0">
           {dayWord} · {DAY_FMT.format(viewingDate)}
-        </span>
-        <span className="h-px flex-1 bg-gray-800" aria-hidden />
+        </h2>
+        <span className="h-px flex-1 bg-gray-700" aria-hidden />
         <div className="flex shrink-0 items-center gap-1">
           {/* Stops at today: a day that has gone cannot be trained, and the
               API clamps anything earlier back to today anyway. */}
@@ -350,10 +339,8 @@ export function NextUpTab({ context }: { context?: string } = {}) {
 
       {notice && notice.lines.length > 0 && (
         <div
-          className={`rounded-[10px] border px-5 py-3 ${
-            notice.error
-              ? "border-[var(--err)]/40 bg-[var(--err)]/5"
-              : "border-gray-800 bg-gray-900"
+          className={`rounded-lg border px-4 py-3 ${
+            notice.error ? "border-[var(--err)]/40 bg-gray-900" : "border-gray-700 bg-gray-900"
           }`}
         >
           {notice.lines.map((line) => (
@@ -367,7 +354,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
         </div>
       )}
           {data.suggestions.length === 0 && (
-            <p className="rounded-[14px] border border-gray-800 bg-gray-900 p-5 text-sm text-gray-500">
+            <p className="rounded-[14px] border border-gray-700 bg-gray-900 p-5 text-sm text-gray-500">
               Nothing to suggest for this day. Ask your coach if you want something anyway.
             </p>
           )}
@@ -376,7 +363,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
             // the first thing read. What to do about it and why sit below.
             <section
               aria-label={`Suggested session, ${dayWord}`}
-              className="overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900"
+              className="overflow-hidden rounded-[14px] border border-gray-700 bg-gray-900"
             >
               <div className="p-5 sm:p-6">
                 <SuggestionHeader s={lead} large />
@@ -392,7 +379,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
                 )}
               </div>
               <div
-                className={`grid border-t border-gray-800 ${
+                className={`grid border-t border-gray-700 ${
                   lead.session ? "md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""
                 }`}
               >
@@ -404,15 +391,13 @@ export function NextUpTab({ context }: { context?: string } = {}) {
                 {/* The reason gets its own panel on the pick that leads the
                     day: it is what lets the athlete agree or argue. */}
                 <div
-                  className={`flex flex-col gap-3 bg-gray-950/60 p-5 sm:px-6 ${
-                    lead.session ? "border-t border-gray-800 md:border-l md:border-t-0" : ""
+                  className={`flex flex-col gap-2 bg-gray-950/60 p-5 sm:px-6 ${
+                    lead.session ? "border-t border-gray-700 md:border-l md:border-t-0" : ""
                   }`}
                 >
-                  <p className="font-data text-[11px] uppercase tracking-[0.14em] text-orange-500">
-                    Why this, today
-                  </p>
-                  <p className="text-[15px] leading-relaxed text-gray-200">{lead.why}</p>
-                  {context && <p className="font-data text-[12px] text-gray-500">{context}</p>}
+                  <h4 className="label">Why this, today</h4>
+                  <p className="text-sm leading-relaxed text-gray-200 sm:text-base">{lead.why}</p>
+                  {context && <p className="meta">{context}</p>}
                 </div>
               </div>
             </section>
@@ -421,12 +406,12 @@ export function NextUpTab({ context }: { context?: string } = {}) {
           {/* Alternatives fold into one row so the day's completed sessions,
               further down the feed, stay in view. */}
           {others.length > 0 && (
-            <div className="overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900">
+            <div className="overflow-hidden rounded-[14px] border border-gray-700 bg-gray-900">
               <button
                 type="button"
                 onClick={() => setShowOthers((v) => !v)}
                 aria-expanded={showOthers}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3 text-left text-sm text-gray-400 transition-colors hover:text-white"
+                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-5 py-3 text-left text-sm text-gray-400 transition-colors hover:text-white"
               >
                 <span>
                   {others.length} other {others.length === 1 ? "option" : "options"}
@@ -440,7 +425,7 @@ export function NextUpTab({ context }: { context?: string } = {}) {
                 others.map((o) => {
                   const isOpen = openId === o.id || pending?.suggestionId === o.id;
                   return (
-                    <div key={o.id} className="border-t border-gray-800 px-5 py-3">
+                    <div key={o.id} className="border-t border-gray-700 px-5 py-4">
                       <button
                         type="button"
                         onClick={() => setOpenId(isOpen ? null : o.id)}
@@ -480,7 +465,7 @@ function ConflictPrompt({
   const changesSomething = Object.values(pending.choices).some((a) => a !== "keep");
 
   return (
-    <div className="mt-4 space-y-4 rounded-[10px] border border-orange-500/30 bg-orange-500/5 p-4">
+    <div className="mt-4 space-y-4 rounded-lg border border-orange-500/40 bg-gray-950/60 p-4">
       <SectionLabel className="mb-0">Before this goes on your calendar</SectionLabel>
 
       {pending.conflicts.map((c) => {
@@ -488,7 +473,7 @@ function ConflictPrompt({
         return (
           <div key={c.sessionId}>
             <p className="max-w-3xl text-[13px] leading-snug text-gray-300">{c.message}</p>
-            <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup">
+            <div className="mt-3 flex flex-wrap gap-2" role="radiogroup">
               {c.options.map((o) => {
                 const selected = o.action === chosen?.action;
                 return (
@@ -499,10 +484,10 @@ function ConflictPrompt({
                     aria-checked={selected}
                     onClick={() => onChoose(c.sessionId, o.action)}
                     disabled={busy}
-                    className={`cursor-pointer rounded-[8px] border px-3 py-1 font-display text-[12px] uppercase tracking-wider transition-colors disabled:cursor-default ${
+                    className={`btn btn-sm ${
                       selected
-                        ? "border-orange-500 bg-orange-500/20 text-orange-200"
-                        : "border-gray-700 text-gray-400 hover:border-gray-600 hover:text-white"
+                        ? "border-orange-500 bg-gray-800 text-white"
+                        : "btn-secondary bg-transparent text-gray-400 hover:text-white"
                     }`}
                   >
                     {o.label}
@@ -511,27 +496,17 @@ function ConflictPrompt({
               })}
             </div>
             {chosen && (
-              <p className="mt-2 text-[12px] leading-snug text-gray-500">{chosen.detail}</p>
+              <p className="mt-2 text-xs leading-snug text-gray-500">{chosen.detail}</p>
             )}
           </div>
         );
       })}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-gray-800 pt-4">
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className="cursor-pointer rounded-[10px] border border-orange-500/40 bg-orange-500/10 px-4 py-1.5 font-display text-[12px] uppercase tracking-wider text-orange-300 transition-colors hover:border-orange-500 hover:bg-orange-500/20 disabled:cursor-default disabled:opacity-60"
-        >
+      <div className="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-4">
+        <button type="button" onClick={onConfirm} disabled={busy} className="btn btn-primary">
           {busy ? "Updating…" : changesSomething ? "Add and apply" : "Add anyway"}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-1.5 font-display text-[12px] uppercase tracking-wider text-gray-400 transition-colors hover:border-gray-600 hover:text-white disabled:cursor-default"
-        >
+        <button type="button" onClick={onCancel} disabled={busy} className="btn btn-quiet">
           Cancel
         </button>
       </div>
@@ -546,33 +521,30 @@ function SuggestionHeader({ s, large = false }: { s: Suggestion; large?: boolean
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-data text-[10px] uppercase tracking-wider ${badge.cls}`}
-          >
-            {badge.label}
-          </span>
+          <span className={`tag ${badge.cls}`}>{badge.label}</span>
           {s.session && (
-            <span
-              className="inline-flex items-center gap-1.5 font-data text-[11px] uppercase tracking-wider"
-              style={{ color: DISCIPLINE_COLOR[s.session.discipline] }}
-            >
-              <DisciplineGlyph discipline={s.session.discipline} size={12} />
+            <span className="tag text-gray-300">
+              <span style={{ color: DISCIPLINE_COLOR[s.session.discipline] }}>
+                <DisciplineGlyph discipline={s.session.discipline} size={16} />
+              </span>
               {SUGGEST_DISCIPLINE_LABEL[s.session.discipline]}
             </span>
           )}
         </div>
         <h3
-          className={`font-display font-bold uppercase tracking-wide text-white ${
-            large ? "mt-3 text-[2rem] leading-[0.95] sm:text-5xl" : "mt-2 text-lg leading-none"
-          }`}
+          className={
+            large
+              ? "mt-3 font-display text-3xl font-semibold uppercase leading-[0.95] text-white sm:text-5xl"
+              : "mt-2 text-base font-medium leading-snug text-white"
+          }
         >
           {s.headline}
         </h3>
       </div>
       {s.session && (
         <div
-          className={`shrink-0 text-right font-data ${
-            large ? "text-[13px] text-gray-400" : "text-[11px] text-gray-500"
+          className={`shrink-0 text-right font-data tabular-nums ${
+            large ? "text-[13px] text-gray-400" : "text-xs text-gray-500"
           }`}
         >
           {formatDuration(s.session.durationMin)}
@@ -618,7 +590,7 @@ function EasyMode({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 cursor-pointer text-sm text-gray-500 underline-offset-4 transition-colors hover:text-white hover:underline"
+        className="btn btn-quiet mt-3 -ml-2"
       >
         Go easy mode instead
       </button>
@@ -639,7 +611,7 @@ function EasyMode({
     }));
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border border-gray-800 bg-gray-950/60 px-3 py-2.5">
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-gray-700 bg-gray-950/60 px-3 py-2">
       <span className="inline-flex gap-1" role="radiogroup" aria-label="Easy session sport">
         {options.map((x) => (
           <button
@@ -648,14 +620,14 @@ function EasyMode({
             role="radio"
             aria-checked={x.discipline === discipline}
             onClick={() => setDiscipline(x.discipline)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] transition-colors ${
+            className={`tag cursor-pointer gap-1.5 transition-colors ${
               x.discipline === discipline
                 ? "border-gray-600 bg-gray-800 text-white"
-                : "border-gray-800 text-gray-500 hover:text-white"
+                : "text-gray-500 hover:text-white"
             }`}
           >
             <span style={{ color: DISCIPLINE_COLOR[x.discipline] }}>
-              <DisciplineGlyph discipline={x.discipline} size={11} />
+              <DisciplineGlyph discipline={x.discipline} size={16} />
             </span>
             {EASY_LABEL[x.discipline]}
           </button>
@@ -663,33 +635,29 @@ function EasyMode({
       </span>
       <span className="inline-flex items-center gap-1" role="group" aria-label="Easy session volume">
         <button type="button" onClick={() => set(v - range.step)} disabled={v <= range.min} aria-label="Less" className={STEP_BTN}>−</button>
-        <span className="min-w-[64px] text-center font-data text-[13px] text-white" aria-live="polite">
+        <span className="min-w-16 text-center font-data text-[13px] tabular-nums text-white" aria-live="polite">
           {v} {range.unit}
         </span>
         <button type="button" onClick={() => set(v + range.step)} disabled={v >= range.max} aria-label="More" className={STEP_BTN}>+</button>
       </span>
-      <span className="font-data text-[11px] text-gray-500">
+      <span className="meta">
         {discipline === "ride" ? "Z1–Z2" : `~${formatDuration(session.durationMin)} · Z2`}
       </span>
       <span className="ml-auto inline-flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="cursor-pointer px-1 text-[13px] text-gray-500 transition-colors hover:text-white"
-        >
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-quiet btn-sm">
           Cancel
         </button>
         <button
           type="button"
           onClick={() => onAdd(id, session)}
           disabled={adding !== null || onCalendar}
-          className="cursor-pointer rounded-[10px] border border-gray-700 px-3 py-1.5 text-[13px] font-semibold text-gray-300 transition-colors hover:border-gray-600 hover:text-white disabled:cursor-default disabled:opacity-60"
+          className="btn btn-secondary btn-sm"
         >
           {adding === id ? "Adding…" : onCalendar ? "On your calendar" : "Add to calendar"}
         </button>
       </span>
       {added[id] === "error" && (
-        <span className="w-full font-data text-[11px] text-[var(--err)]">Could not add it. Try again.</span>
+        <span className="w-full text-xs text-[var(--err)]">Could not add it. Try again</span>
       )}
     </div>
   );

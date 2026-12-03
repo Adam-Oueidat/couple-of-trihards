@@ -31,7 +31,7 @@ export function RevokeLicenseButton({ licenseId, keyPrefix, boundLabel }: Props)
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="cursor-pointer text-xs text-red-600 hover:underline"
+        className="btn btn-danger btn-sm"
       >
         Revoke
       </button>
@@ -44,8 +44,8 @@ export function RevokeLicenseButton({ licenseId, keyPrefix, boundLabel }: Props)
             onClick={() => !pending && setOpen(false)}
             className="absolute inset-0 bg-black/60 cursor-default"
           />
-          <div className="relative w-full max-w-sm rounded-[14px] border border-gray-800 bg-gray-900 p-6 text-white shadow-2xl">
-            <h3 className="mb-2 text-base font-semibold">Revoke license?</h3>
+          <div className="relative w-full max-w-sm rounded-2xl border border-gray-700 bg-gray-900 p-6 text-white shadow-xl shadow-black/30">
+            <h3 className="mb-2 text-base font-medium">Revoke license?</h3>
             <p className="mb-1 text-sm text-gray-300">
               <span className="font-mono">{keyPrefix}-…</span>
             </p>
@@ -65,7 +65,7 @@ export function RevokeLicenseButton({ licenseId, keyPrefix, boundLabel }: Props)
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={pending}
-                className="flex-1 cursor-pointer rounded-lg border border-gray-700 py-2 text-sm text-gray-300 transition-colors hover:border-gray-500 disabled:opacity-50"
+                className="btn btn-secondary flex-1"
               >
                 Cancel
               </button>
@@ -73,7 +73,7 @@ export function RevokeLicenseButton({ licenseId, keyPrefix, boundLabel }: Props)
                 type="button"
                 onClick={confirm}
                 disabled={pending}
-                className="flex-1 cursor-pointer rounded-lg bg-red-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn btn-danger flex-1"
               >
                 {pending ? "Revoking…" : "Revoke"}
               </button>

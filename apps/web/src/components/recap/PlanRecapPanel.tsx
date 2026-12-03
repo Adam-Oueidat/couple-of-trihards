@@ -36,18 +36,18 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
     adherence.completed + adherence.partial + adherence.missed + adherence.skipped;
 
   return (
-    <div className="p-6 sm:p-7">
+    <div className="p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h3 className="font-display text-2xl uppercase leading-tight tracking-wide text-white">
+          <h3 className="text-lg font-medium leading-tight text-white">
             {recap.raceName || recap.name}
           </h3>
-          <p className="mt-1 font-data text-[11px] text-gray-500">
+          <p className="meta mt-1">
             {DATE_FMT.format(new Date(`${recap.raceDate}T12:00:00`))} ·{" "}
             {recap.weeks}-week {recap.discipline} plan · {recap.name}
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-gray-700 bg-gray-800 px-2.5 py-0.5 font-data text-[11px] uppercase tracking-wide text-gray-400">
+        <span className="tag">
           {recap.daysSinceRace === 1
             ? "Raced yesterday"
             : `Raced ${recap.daysSinceRace} days ago`}
@@ -58,30 +58,30 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
           exactly once, so the widths are the plan and nothing is rounded away. */}
       <div className="mt-6 flex items-end justify-between gap-4">
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-5xl font-semibold leading-none tabular-nums text-white">
+          <span className="font-data text-4xl font-medium leading-none tabular-nums text-white">
             {done}
           </span>
-          <span className="font-display text-2xl leading-none tabular-nums text-gray-600">
+          <span className="font-data text-2xl leading-none tabular-nums text-gray-500">
             / {adherence.total}
           </span>
-          <span className="ml-1 font-data text-[11px] uppercase tracking-wider text-gray-500">
+          <span className="meta ml-1">
             sessions done
           </span>
         </div>
-        <span className="font-display text-2xl leading-none tabular-nums text-gray-300">
+        <span className="font-data text-2xl leading-none tabular-nums text-gray-300">
           {rate}%
         </span>
       </div>
 
       {graded > 0 && (
-        <div className="mt-3 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full">
+        <div className="mt-3 flex h-2 w-full gap-0.5 overflow-hidden rounded-sm">
           {GRADES.map((grade) => {
             const count = adherence[grade.key];
             if (count === 0) return null;
             return (
               <div
                 key={grade.key}
-                className="h-full first:rounded-l-full last:rounded-r-full"
+                className="h-full"
                 style={{
                   width: `${(count / graded) * 100}%`,
                   background: grade.color,
@@ -93,11 +93,11 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
         </div>
       )}
 
-      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
         {GRADES.map((grade) => (
           <span
             key={grade.key}
-            className="inline-flex items-center gap-1.5 font-data text-[11px] text-gray-500"
+            className="meta inline-flex items-center gap-1.5"
           >
             <span
               className="h-2 w-2 rounded-full"
@@ -163,10 +163,8 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
         <>
           <Rule className="my-6" />
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
-              Which sessions you kept
-            </span>
-            <span className="font-data text-[11px] text-gray-600">
+            <span className="label">Which sessions you kept</span>
+            <span className="meta">
               done, partials included
             </span>
           </div>
@@ -187,7 +185,7 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
                   key={type.type}
                   className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-3 max-sm:grid-cols-[72px_minmax(0,1fr)_auto]"
                 >
-                  <span className="font-display text-[13px] uppercase tracking-wider text-gray-300">
+                  <span className="text-[13px] font-medium text-gray-300">
                     {typeLabel(type.type)}
                   </span>
                   <MeterBar
@@ -195,7 +193,7 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
                     color={color}
                     title={`${type.done} of ${type.total} done`}
                   />
-                  <span className="font-data text-[11px] tabular-nums text-gray-500">
+                  <span className="meta">
                     {type.done}/{type.total}
                   </span>
                 </div>
@@ -209,10 +207,8 @@ export function PlanRecapPanel({ recap }: { recap: PlanRecap }) {
         <>
           <Rule className="my-6" />
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
-              What it says
-            </span>
-            <span className="font-data text-[11px] text-gray-600">
+            <span className="label">What it says</span>
+            <span className="meta">
               read from the figures above
             </span>
           </div>

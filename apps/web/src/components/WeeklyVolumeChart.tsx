@@ -13,6 +13,7 @@ import {
 import { WeeklyVolume, type Discipline } from "@trihards/core";
 import { DisciplineGlyph } from "./DisciplineGlyph";
 import { formatSwimMetres } from "./distance";
+import { axisStyle } from "./activity-detail/format";
 
 interface Props {
   data: WeeklyVolume[];
@@ -85,26 +86,26 @@ function CustomTooltip({
   };
   const total = payload.reduce((sum, p) => sum + p.value, 0);
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm shadow-xl">
-      <p className="text-gray-400 mb-2 font-medium">Week of {label}</p>
+    <div className="bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm shadow-lg">
+      <p className="meta mb-2">Week of {label}</p>
       {payload.map((p) => (
         <div key={p.name} className="flex items-center gap-2">
           <span style={{ color: p.color }} className="inline-flex">
             <DisciplineGlyph
               discipline={GLYPH_BY_KEY[p.name as DisciplineKey]}
-              size={14}
+              size={16}
             />
           </span>
-          <span className="text-gray-300">{p.name}:</span>
-          <span className="text-white font-semibold">
+          <span className="text-gray-400">{p.name}</span>
+          <span className="text-white font-data tabular-nums">
             {formatHours(p.value)}
           </span>
-          {distances[p.name] && <span className="text-gray-500">({distances[p.name]})</span>}
+          {distances[p.name] && <span className="meta">({distances[p.name]})</span>}
         </div>
       ))}
       <p className="text-gray-400 mt-2 pt-2 border-t border-gray-700">
-        Total:{" "}
-        <span className="text-white font-semibold">{formatHours(total)}</span>
+        Total{" "}
+        <span className="text-white font-data tabular-nums">{formatHours(total)}</span>
       </p>
     </div>
   );
@@ -143,18 +144,17 @@ export function WeeklyVolumeChart({ data }: Props) {
           margin={{ top: 0, right: 0, left: -10, bottom: 0 }}
         >
           <CartesianGrid
-            strokeDasharray="3 3"
             stroke="var(--chart-grid)"
             vertical={false}
           />
           <XAxis
             dataKey="week"
-            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+            tick={axisStyle}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+            tick={axisStyle}
             axisLine={false}
             tickLine={false}
             unit="h"
@@ -169,26 +169,33 @@ export function WeeklyVolumeChart({ data }: Props) {
               dataKey={d.key}
               stackId="vol"
               fill={d.color}
-              radius={d.key === topKey ? [3, 3, 0, 0] : undefined}
+              radius={d.key === topKey ? [2, 2, 0, 0] : undefined}
             />
           ))}
         </BarChart>
       </ResponsiveContainer>
 
-      <div className="flex justify-center gap-2 mt-3">
+      {/* Legend that toggles its series. Quiet by design: a dot and the
+          label, with a hidden series drawn as a hollow dot in muted text. */}
+      <div className="flex justify-center gap-1 mt-3">
         {DISCIPLINES.map((d) => (
           <button
             type="button"
             key={d.key}
             onClick={() => toggle(d.key)}
-            className={`px-3 py-1 rounded-[8px] text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-              enabled[d.key]
-                ? "border-transparent text-gray-900"
-                : "border-gray-700 text-gray-500 bg-transparent"
+            aria-pressed={enabled[d.key]}
+            className={`h-8 px-2 rounded-lg text-[13px] transition-colors duration-150 ease-[var(--ease-out)] cursor-pointer inline-flex items-center gap-2 hover:bg-gray-800 ${
+              enabled[d.key] ? "text-gray-300" : "text-gray-500"
             }`}
-            style={enabled[d.key] ? { backgroundColor: d.color } : undefined}
           >
-            <DisciplineGlyph discipline={d.glyph} size={12} />
+            <span
+              aria-hidden
+              className="size-2 rounded-full border"
+              style={{
+                borderColor: d.color,
+                background: enabled[d.key] ? d.color : "transparent",
+              }}
+            />
             {d.key}
           </button>
         ))}

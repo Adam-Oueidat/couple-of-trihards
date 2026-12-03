@@ -16,14 +16,12 @@ export function RideSplitsSection({ splits }: { splits: RideSplit[] }) {
 
   return (
     <div>
-      <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-        Splits
-      </h3>
-      <div className="border border-gray-800 rounded-lg overflow-hidden">
+      <h3 className="label mb-2">Splits</h3>
+      <div className="border border-gray-700 rounded-lg overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-gray-950/60 text-gray-500 text-xs">
-              <th className="text-left px-3 py-2 font-medium">KM</th>
+            <tr className="bg-gray-800 text-gray-500 text-xs">
+              <th className="text-left px-3 py-2 font-medium">Km</th>
               <th className="text-left px-3 py-2 font-medium">Time</th>
               <th className="text-left px-3 py-2 font-medium">Speed</th>
               {hasWatts && <th className="text-left px-3 py-2 font-medium">Power</th>}
@@ -38,27 +36,27 @@ export function RideSplitsSection({ splits }: { splits: RideSplit[] }) {
           </thead>
           <tbody>
             {splits.map((s) => (
-              <tr key={s.fromKm} className="border-t border-gray-800 text-gray-300">
-                <td className="px-3 py-1.5">
+              <tr key={s.fromKm} className="border-t border-gray-700 text-gray-300 font-data tabular-nums">
+                <td className="px-3 py-2">
                   {s.fromKm}–{s.toKm}
                 </td>
-                <td className="px-3 py-1.5">{formatTime(s.movingTime)}</td>
-                <td className="px-3 py-1.5">
+                <td className="px-3 py-2">{formatTime(s.movingTime)}</td>
+                <td className="px-3 py-2">
                   {s.speed > 0 ? `${(s.speed * 3.6).toFixed(1)} km/h` : "-"}
                 </td>
                 {hasWatts && (
-                  <td className="px-3 py-1.5">{s.watts != null ? `${s.watts} W` : "-"}</td>
+                  <td className="px-3 py-2">{s.watts != null ? `${s.watts} W` : "-"}</td>
                 )}
                 {hasHr && (
-                  <td className="px-3 py-1.5 hidden sm:table-cell">
+                  <td className="px-3 py-2 hidden sm:table-cell">
                     {s.heartrate != null ? `${s.heartrate} bpm` : "-"}
                   </td>
                 )}
                 {hasCadence && (
-                  <td className="px-3 py-1.5 hidden sm:table-cell">{s.cadence ?? "-"}</td>
+                  <td className="px-3 py-2 hidden sm:table-cell">{s.cadence ?? "-"}</td>
                 )}
                 {hasElev && (
-                  <td className="px-3 py-1.5 hidden sm:table-cell">
+                  <td className="px-3 py-2 hidden sm:table-cell">
                     {s.elevationDiff != null
                       ? `${s.elevationDiff > 0 ? "+" : ""}${s.elevationDiff} m`
                       : "-"}

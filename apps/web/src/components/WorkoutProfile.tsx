@@ -176,7 +176,7 @@ export function WorkoutProfile({
         onKeyDown={onKey}
         onFocus={() => setActive((i) => i ?? 0)}
         onBlur={() => setActive(null)}
-        className="relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60"
+        className="relative rounded-md"
         style={{ height: H }}
       >
         {width > 0 && (
@@ -242,10 +242,10 @@ export function WorkoutProfile({
         {/* Labelled on the left, where every session is still warming up and
             the line runs clear of the blocks. */}
         <span
-          className={`pointer-events-none absolute left-0 font-data uppercase tracking-wider text-orange-500 ${
-            hero ? "text-[11px]" : "text-[10px]"
+          className={`pointer-events-none absolute left-0 font-data text-orange-500 ${
+            hero ? "text-[13px]" : "text-xs"
           }`}
-          style={{ top: thresholdY - (hero ? 18 : 15) }}
+          style={{ top: thresholdY - (hero ? 22 : 18) }}
         >
           {thresholdLabel(threshold)}
         </span>
@@ -265,21 +265,21 @@ export function WorkoutProfile({
           >
             <div className="flex items-center gap-2">
               <span
-                className="h-0.5 w-3 rounded-full"
+                className="h-0.5 w-3 rounded-sm"
                 style={{
                   background: `var(--zone-${intensityZone(Math.max(shown.block.intensity, shown.block.endIntensity ?? 0))})`,
                 }}
               />
               <span className="font-data text-[13px] text-gray-200">{headline(shown.block)}</span>
             </div>
-            <div className="mt-0.5 font-data text-[11px] text-gray-500">
+            <div className="meta mt-0.5">
               {shown.block.label} · {extent(shown.block)}
             </div>
           </div>
         )}
       </div>
 
-      <div className="relative mt-1.5 h-3.5 font-data text-[10px] text-gray-600" aria-hidden>
+      <div className="relative mt-2 h-4 font-data text-xs text-gray-600" aria-hidden>
         {ticks.map((t) => (
           <span
             key={t}
@@ -299,7 +299,7 @@ export function WorkoutProfile({
 
       {/* An estimated pace says where it came from, so it can be argued with. */}
       {threshold.kind === "pace" && (
-        <p className="mt-1.5 font-data text-[10px] text-gray-600">
+        <p className="mt-2 font-data text-xs text-gray-600">
           Threshold estimated from {threshold.from}
         </p>
       )}

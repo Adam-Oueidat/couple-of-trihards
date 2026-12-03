@@ -10,9 +10,9 @@ export function SummaryStats({ stats }: { stats: SummaryStat[] }) {
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
       {stats.map((s) => (
-        <div key={s.label} className="bg-gray-950/60 border border-gray-800 rounded-lg p-3">
+        <div key={s.label} className="bg-gray-800 border border-gray-700 rounded-lg p-3">
           <p className="text-gray-500 text-xs">{s.label}</p>
-          <p className="text-white text-sm font-semibold mt-0.5">{s.value}</p>
+          <p className="text-white font-data tabular-nums text-lg mt-1 truncate">{s.value}</p>
         </div>
       ))}
     </div>

@@ -64,10 +64,8 @@ function PowerZones({ zones }: { zones: NonNullable<RideMetrics["powerZones"]> }
   if (total === 0) return null;
   return (
     <div>
-      <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-        Time in power zones
-      </h3>
-      <div className="flex h-2.5 rounded-full overflow-hidden bg-gray-800">
+      <h3 className="label mb-2">Time in power zones</h3>
+      <div className="flex h-2 rounded-sm overflow-hidden bg-gray-800">
         {zones.map((z) =>
           z.seconds > 0 ? (
             <div
@@ -84,12 +82,17 @@ function PowerZones({ zones }: { zones: NonNullable<RideMetrics["powerZones"]> }
           .map((z) => (
             <span
               key={z.zone}
-              className="px-2.5 py-1 rounded-full border border-gray-700 bg-gray-950/60 text-xs"
+              className="inline-flex h-8 items-center gap-2 px-3 rounded-lg border border-gray-700 bg-gray-800 text-[13px]"
             >
-              <span style={{ color: POWER_ZONE_COLORS[z.zone - 1] }}>
+              <span
+                aria-hidden
+                className="size-2 rounded-full"
+                style={{ background: POWER_ZONE_COLORS[z.zone - 1] }}
+              />
+              <span className="text-gray-400">
                 Z{z.zone} {z.name}
-              </span>{" "}
-              <span className="text-white font-semibold">
+              </span>
+              <span className="text-white font-data tabular-nums">
                 {formatDuration(Math.round(z.seconds / 60))}
               </span>
             </span>
@@ -113,25 +116,21 @@ export function SportMetrics({ metrics }: { metrics: ActivityMetrics }) {
     <div className="space-y-4">
       {stats.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            {metrics.kind === "ride" ? "Power & pedalling" : "Running form"}
-          </h3>
+          <h3 className="label mb-2">{metrics.kind === "ride" ? "Power & pedalling" : "Running form"}</h3>
           <SummaryStats stats={stats} />
         </div>
       )}
       {peaks.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            Peak power
-          </h3>
+          <h3 className="label mb-2">Peak power</h3>
           <div className="flex flex-wrap gap-2">
             {peaks.map((p) => (
               <span
                 key={p.label}
-                className="px-3 py-1.5 rounded-full border border-gray-700 bg-gray-950/60 text-xs"
+                className="inline-flex h-8 items-center gap-2 px-3 rounded-lg border border-gray-700 bg-gray-800 text-[13px]"
               >
-                <span className="text-gray-400">{p.label}</span>{" "}
-                <span className="text-white font-semibold">{p.watts} W</span>
+                <span className="text-gray-400">{p.label}</span>
+                <span className="text-white font-data tabular-nums">{p.watts} W</span>
               </span>
             ))}
           </div>

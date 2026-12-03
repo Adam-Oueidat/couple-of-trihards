@@ -39,12 +39,10 @@ function SeriesChart({
 }) {
   return (
     <div>
-      <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-        {title}
-      </h3>
+      <h3 className="label mb-2">{title}</h3>
       <ResponsiveContainer width="100%" height={160}>
         <LineChart data={points} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+          <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="km" tick={axisStyle} axisLine={false} tickLine={false} unit="km" />
           <YAxis domain={["auto", "auto"]} tick={axisStyle} axisLine={false} tickLine={false} />
           <Tooltip
@@ -55,9 +53,10 @@ function SeriesChart({
           {reference && (
             <ReferenceLine
               y={reference.value}
-              stroke="var(--text-muted)"
-              strokeDasharray="4 4"
-              label={{ value: reference.label, fill: "var(--text-muted)", fontSize: 10, position: "insideTopRight" }}
+              stroke="var(--accent)"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+              label={{ value: reference.label, fill: "var(--text-muted)", fontSize: 11, position: "insideTopRight", style: axisStyle.style }}
             />
           )}
           <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={1.5} dot={false} connectNulls />
@@ -87,7 +86,7 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
       title={isRide ? "Power" : "Run power"}
       points={points}
       dataKey="watts"
-      color="#f59e0b"
+      color="var(--text-secondary)"
       unit="W"
       reference={isRide && ftp ? { value: ftp, label: `FTP ${ftp}W` } : null}
     />
@@ -97,7 +96,7 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
       title="Cadence"
       points={points}
       dataKey="cadence"
-      color="#a78bfa"
+      color="var(--text-secondary)"
       unit={isRide ? "rpm" : "spm"}
     />
   );
@@ -107,12 +106,10 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
         {isRide && power}
         {hasHr && (
           <div>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Heart Rate
-            </h3>
+            <h3 className="label mb-2">Heart rate</h3>
             <ResponsiveContainer width="100%" height={160}>
               <LineChart data={points} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="km" tick={axisStyle} axisLine={false} tickLine={false} unit="km" />
                 <YAxis domain={["dataMin - 5", "dataMax + 5"]} tick={axisStyle} axisLine={false} tickLine={false} />
                 <Tooltip
@@ -120,19 +117,17 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
                   labelFormatter={(km) => `${km} km`}
                   formatter={(value) => [`${value} bpm`, "HR"]}
                 />
-                <Line type="monotone" dataKey="hr" stroke="#f43f5e" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="hr" stroke="var(--zone-5)" strokeWidth={1.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         )}
         {hasPace && (
           <div>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              {isRide ? "Speed" : "Pace"}
-            </h3>
+            <h3 className="label mb-2">{isRide ? "Speed" : "Pace"}</h3>
             <ResponsiveContainer width="100%" height={160}>
               <LineChart data={points} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="km" tick={axisStyle} axisLine={false} tickLine={false} unit="km" />
                 <YAxis
                   reversed={!isRide}
@@ -150,7 +145,7 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
                     isRide ? "Speed" : "Pace",
                   ]}
                 />
-                <Line type="monotone" dataKey="pace" stroke="#60a5fa" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="pace" stroke="var(--text-primary)" strokeWidth={1.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -159,12 +154,10 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
         {!isRide && power}
         {hasAlt && (
           <div>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-              Elevation
-            </h3>
+            <h3 className="label mb-2">Elevation</h3>
             <ResponsiveContainer width="100%" height={120}>
               <AreaChart data={points} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="km" tick={axisStyle} axisLine={false} tickLine={false} unit="km" />
                 <YAxis domain={["dataMin - 10", "dataMax + 10"]} tick={axisStyle} axisLine={false} tickLine={false} />
                 <Tooltip
@@ -172,7 +165,7 @@ export function StreamCharts({ points, isRide, ftp }: Props) {
                   labelFormatter={(km) => `${km} km`}
                   formatter={(value) => [`${Math.round(value as number)} m`, "Altitude"]}
                 />
-                <Area type="monotone" dataKey="alt" stroke="var(--text-muted)" fill="var(--text-muted)" fillOpacity={0.2} strokeWidth={1} />
+                <Area type="monotone" dataKey="alt" stroke="var(--text-muted)" fill="var(--text-muted)" fillOpacity={0.12} strokeWidth={1} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

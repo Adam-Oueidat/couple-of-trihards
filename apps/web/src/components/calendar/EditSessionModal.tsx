@@ -3,8 +3,8 @@
 import type { Dispatch, SetStateAction } from "react";
 import { SESSION_TYPES, type SessionType, type TrainingDiscipline } from "@trihards/core";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
 import { sessionLabel } from "./session-label";
+import { DISCIPLINE_GLYPH } from "./types";
 
 export interface EditSessionFormState {
   sessionId: string;
@@ -60,36 +60,34 @@ export function EditSessionModal({
         onClick={() => setEditSessionForm(null)}
         className="absolute inset-0 bg-black/70 cursor-default"
       />
-      <div className="relative bg-gray-900 border border-gray-800 rounded-[14px] w-full max-w-md p-7">
+      <div className="relative bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6">
         <button
           type="button"
           aria-label="Close"
           onClick={() => setEditSessionForm(null)}
-          className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-md text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-lg text-gray-500 hover:text-white hover:bg-gray-800 text-xl leading-none transition-colors cursor-pointer"
         >
           ×
         </button>
-        <h3 className="text-white font-bold mb-1 pr-8">Plan session</h3>
-        <p className="text-gray-500 text-xs mb-5">
+        <h3 className="text-base text-white font-medium mb-1 pr-8">Plan session</h3>
+        <p className="text-gray-400 text-[13px] mb-5">
           Adjust this session to what you actually intend to do. Your changes
           layer on top of the plan, so reset puts it back.
         </p>
 
         <div className="space-y-4">
-          <div className="flex items-center gap-2 bg-gray-950/60 border border-gray-800 rounded-lg px-3 py-2">
+          <div className="flex items-center gap-2 bg-gray-950/60 border border-gray-700 rounded-lg px-3 py-2">
             <DisciplineGlyph
               discipline={editSessionForm.discipline}
-              size={14}
-              className="flex-shrink-0"
+              size={16}
+              className={`flex-shrink-0 ${DISCIPLINE_GLYPH[editSessionForm.discipline]}`}
             />
             <span className="text-xs text-gray-500 flex-1 truncate">
               {editSessionForm.base
                 ? `Plan: ${sessionLabel(editSessionForm.base)}`
                 : "Plan session"}
             </span>
-            <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide flex-shrink-0 ${DISCIPLINE_PILL[editSessionForm.discipline]}`}
-            >
+            <span className="tag flex-shrink-0 first-letter:uppercase">
               {editSessionForm.type.replace("_", " ")}
             </span>
           </div>
@@ -109,7 +107,7 @@ export function EditSessionModal({
           </div>
 
           {editSessionForm.notes && (
-            <p className="rounded-lg border border-gray-800 px-3 py-2 text-xs leading-relaxed text-gray-400">
+            <p className="rounded-lg border border-gray-700 px-3 py-2 text-xs leading-relaxed text-gray-400">
               {editSessionForm.notes}
             </p>
           )}
@@ -194,7 +192,7 @@ export function EditSessionModal({
           </div>
 
           <div className="rounded-lg border border-dashed border-gray-700 bg-gray-950/40 p-3">
-            <label className="flex items-center gap-2.5 cursor-pointer">
+            <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={editSessionForm.skipped}
@@ -208,7 +206,7 @@ export function EditSessionModal({
               />
               <span className="text-sm text-gray-300">Skip this session</span>
             </label>
-            <p className="text-gray-500 text-xs mt-1.5 ml-6">
+            <p className="text-gray-500 text-xs mt-1 ml-6">
               It stays on your calendar, marked as skipped. Your coach reads the
               reason and adapts the week around it.
             </p>
@@ -232,22 +230,22 @@ export function EditSessionModal({
                       skipReason: e.target.value,
                     })
                   }
-                  placeholder="Calf was tight, swapped for a swim, work travel..."
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:border-orange-500 resize-none"
+                  placeholder="Calf was tight, swapped for a swim, work travel…"
+                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-orange-500 resize-none"
                 />
               </div>
             )}
           </div>
 
-          {editSessionError && <p className="text-red-400 text-xs">{editSessionError}</p>}
+          {editSessionError && <p className="text-red-400 text-[13px]">{editSessionError}</p>}
 
           <div className="flex items-center justify-between gap-3 pt-3">
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onRemove}
                 disabled={editSessionSaving}
-                className="text-sm font-medium text-red-400 hover:text-red-300 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="btn btn-danger"
               >
                 Remove
               </button>
@@ -256,7 +254,7 @@ export function EditSessionModal({
                   type="button"
                   onClick={onResetToPlan}
                   disabled={editSessionSaving}
-                  className="text-sm font-medium text-gray-400 hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="btn btn-quiet"
                 >
                   Reset to plan
                 </button>
@@ -266,9 +264,9 @@ export function EditSessionModal({
               type="button"
               onClick={onSave}
               disabled={editSessionSaving}
-              className="px-8 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-accent-fg text-sm font-semibold transition-colors cursor-pointer"
+              className="btn btn-primary px-8"
             >
-              {editSessionSaving ? "Saving..." : "Save"}
+              {editSessionSaving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>

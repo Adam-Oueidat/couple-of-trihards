@@ -16,21 +16,21 @@ export function MissedSessions({ sessions }: { sessions: SessionWithStatus[] }) 
 
   if (missed.length === 0 && skipped.length === 0) {
     return (
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
+      <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-8 text-center">
         <p className="text-gray-400 text-sm font-medium">Nothing left undone</p>
-        <p className="text-gray-600 text-xs mt-1">
-          Every session in this plan was completed.
+        <p className="text-gray-500 text-[13px] mt-1">
+          Every session in this plan was completed
         </p>
       </div>
     );
   }
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-6">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5 space-y-6">
       {missed.length > 0 && (
         <section>
-          <h3 className="font-display uppercase tracking-[0.2em] text-[13px] leading-none text-gray-400 mb-4">
-            Missed · {missed.length}
+          <h3 className="label mb-3">
+            Missed <span className="meta ml-1">{missed.length}</span>
           </h3>
           <div className="space-y-2">
             {missed.map((s) => (
@@ -42,11 +42,11 @@ export function MissedSessions({ sessions }: { sessions: SessionWithStatus[] }) 
 
       {skipped.length > 0 && (
         <section>
-          <h3 className="font-display uppercase tracking-[0.2em] text-[13px] leading-none text-gray-400 mb-2">
-            Skipped on purpose · {skipped.length}
+          <h3 className="label">
+            Skipped on purpose <span className="meta ml-1">{skipped.length}</span>
           </h3>
-          <p className="text-gray-600 text-xs mb-4">
-            You marked these as not happening, with your reason alongside.
+          <p className="text-gray-500 text-[13px] mb-3">
+            You marked these as not happening, with your reason alongside
           </p>
           <div className="space-y-2">
             {skipped.map((s) => (

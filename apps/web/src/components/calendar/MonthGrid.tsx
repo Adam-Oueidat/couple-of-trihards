@@ -4,10 +4,15 @@ import type { DragEvent } from "react";
 import type { PlannedSession, StravaActivity } from "@trihards/core";
 import type { CustomWorkout } from "@/lib/workouts";
 import { DisciplineGlyph } from "../DisciplineGlyph";
-import { DISCIPLINE_PILL } from "../discipline-pill";
 import { sessionLabel } from "./session-label";
 import { ActivityChip } from "./ActivityChip";
-import { SKIPPED_BADGE, SKIPPED_CHIP, type CalendarDayActions } from "./types";
+import {
+  DISCIPLINE_GLYPH,
+  PLAN_CHIP,
+  SKIPPED_BADGE,
+  SKIPPED_CHIP,
+  type CalendarDayActions,
+} from "./types";
 
 export type DragPayload =
   | { kind: "plan"; sessionId: string; originalDate: string; currentDate: string }
@@ -89,18 +94,18 @@ export function MonthGrid({
                 onDragOver={(e) => onDayDragOver(e, dateStr)}
                 onDragLeave={() => onDayDragLeave(dateStr)}
                 onDrop={(e) => onDayDrop(e, dateStr)}
-                className={`min-h-24 p-1.5 rounded-md border group transition-colors ${
+                className={`min-h-24 p-1 rounded-md border group transition-colors ${
                   isDropTarget
-                    ? "border-orange-500 bg-orange-500/10"
+                    ? "border-orange-500 bg-gray-800"
                     : isToday
-                      ? "border-orange-500/60 bg-orange-500/5"
-                      : "border-gray-800 bg-gray-950/40"
+                      ? "border-orange-500 bg-gray-950/40"
+                      : "border-gray-700 bg-gray-950/40"
                 } ${inMonth ? "" : "opacity-40"}`}
               >
                 <div className="flex items-center justify-between mb-1">
                   <span
-                    className={`text-xs ${
-                      isToday ? "text-orange-400 font-bold" : "text-gray-500"
+                    className={`font-data text-xs px-0.5 ${
+                      isToday ? "text-white font-medium" : "text-gray-500"
                     }`}
                   >
                     {day.getDate()}
@@ -117,7 +122,7 @@ export function MonthGrid({
                       })
                     }
                     title="Add workout"
-                    className="text-gray-600 hover:text-orange-400 text-xs opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity cursor-pointer px-1"
+                    className="text-gray-500 hover:text-white text-xs opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-[opacity,color] cursor-pointer px-1"
                   >
                     +
                   </button>
@@ -158,8 +163,8 @@ export function MonthGrid({
                             : "") +
                           "\nClick to edit · Drag to reschedule"
                         }
-                        className={`px-1.5 py-0.5 rounded border text-[10px] leading-tight flex items-center gap-1 cursor-pointer ${
-                          skipped ? SKIPPED_CHIP : DISCIPLINE_PILL[s.discipline]
+                        className={`px-1 py-0.5 rounded border text-xs leading-tight flex items-center gap-1 cursor-pointer ${
+                          skipped ? SKIPPED_CHIP : PLAN_CHIP
                         } ${
                           skipped
                             ? "line-through"
@@ -172,12 +177,16 @@ export function MonthGrid({
                           moved ? "ring-1 ring-orange-500/40" : ""
                         }`}
                       >
-                        <DisciplineGlyph discipline={s.discipline} size={10} className="flex-shrink-0 opacity-80" />
+                        <DisciplineGlyph
+                          discipline={s.discipline}
+                          size={12}
+                          className={`flex-shrink-0 ${skipped ? "" : DISCIPLINE_GLYPH[s.discipline]}`}
+                        />
                         <span className="truncate flex-1">
                           {sessionLabel(s)}
                         </span>
                         {skipped && (
-                          <span className={`${SKIPPED_BADGE} px-1 text-[8px] no-underline`}>
+                          <span className={`${SKIPPED_BADGE} px-1 text-xs no-underline`}>
                             Skipped
                           </span>
                         )}
@@ -189,7 +198,7 @@ export function MonthGrid({
                               resetMove(s.id);
                             }}
                             title={`Reset to ${s.movedFrom}`}
-                            className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:text-white transition-opacity cursor-pointer flex-shrink-0"
+                            className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:text-white transition-[opacity,color] cursor-pointer flex-shrink-0"
                           >
                             ↺
                           </button>
@@ -221,11 +230,13 @@ export function MonthGrid({
                         }
                         onDragEnd={endDrag}
                         title={`${w.name}${w.notes ? ` — ${w.notes}` : ""} (added by ${w.addedBy})\nClick to edit · Drag to reschedule`}
-                        className={`px-1.5 py-0.5 rounded border text-[10px] leading-tight flex items-center gap-1 cursor-pointer ${
-                          DISCIPLINE_PILL[w.discipline]
-                        } ${draggingId === dragId ? "opacity-30" : ""}`}
+                        className={`px-1 py-0.5 rounded border text-xs leading-tight flex items-center gap-1 cursor-pointer ${PLAN_CHIP} ${draggingId === dragId ? "opacity-30" : ""}`}
                       >
-                        <DisciplineGlyph discipline={w.discipline} size={10} className="flex-shrink-0 opacity-80" />
+                        <DisciplineGlyph
+                          discipline={w.discipline}
+                          size={12}
+                          className={`flex-shrink-0 ${DISCIPLINE_GLYPH[w.discipline]}`}
+                        />
                         <span className="truncate flex-1">
                           {w.distanceKm
                             ? `${w.distanceKm}km `
@@ -241,7 +252,7 @@ export function MonthGrid({
                             removeWorkout(w.id);
                           }}
                           title="Remove"
-                          className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:text-white transition-opacity cursor-pointer flex-shrink-0"
+                          className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 hover:text-white transition-[opacity,color] cursor-pointer flex-shrink-0"
                         >
                           ×
                         </button>

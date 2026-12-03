@@ -47,14 +47,14 @@ export function ActivateForm() {
         onChange={(e) => setKey(e.target.value)}
         aria-label="License key"
         placeholder="LIC-XXXX-XXXX-XXXX"
-        className="w-full rounded-md border border-gray-300 px-3 py-2 font-mono uppercase tracking-wider"
+        className="h-11 w-full rounded-lg border border-gray-700 bg-gray-800 px-3 font-data text-base text-white placeholder-gray-600 transition-colors focus:border-orange-500 focus:outline-none"
         required
       />
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-red-400">{error}</p> : null}
       <button
         type="submit"
         disabled={submitting || key.trim().length === 0}
-        className="w-full cursor-pointer rounded-md bg-black px-3 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="btn btn-primary btn-lg w-full"
       >
         {submitting ? "Activating…" : "Activate"}
       </button>

@@ -572,28 +572,28 @@ export function CalendarTab({ activities, plan, edits }: Props) {
   }
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 max-sm:p-3.5">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5 max-sm:p-4">
       <div className="flex items-center justify-between mb-4 max-sm:flex-wrap max-sm:gap-y-2">
-        <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
-          Training Calendar
+        <h2 className="text-base font-medium text-white">
+          Training calendar
         </h2>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setViewDate(new Date(year, month - 1, 1))}
             aria-label="Previous month"
-            className="px-3 py-1.5 max-sm:py-2.5 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-sm transition-colors cursor-pointer"
+            className="btn btn-sm btn-secondary max-sm:h-10"
           >
             ←
           </button>
-          <span className="text-white font-semibold text-sm w-36 max-sm:w-auto max-sm:flex-1 text-center">
+          <span className="text-white font-medium text-sm w-36 max-sm:w-auto max-sm:flex-1 text-center">
             {MONTH_TITLE_FMT.format(viewDate)}
           </span>
           <button
             type="button"
             onClick={() => setViewDate(new Date(year, month + 1, 1))}
             aria-label="Next month"
-            className="px-3 py-1.5 max-sm:py-2.5 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-sm transition-colors cursor-pointer"
+            className="btn btn-sm btn-secondary max-sm:h-10"
           >
             →
           </button>
@@ -645,14 +645,14 @@ export function CalendarTab({ activities, plan, edits }: Props) {
         resetMove={resetMove}
       />
 
-      <p className="text-gray-600 text-xs mt-3 hidden sm:block">
+      <p className="text-gray-500 text-xs leading-relaxed mt-4 hidden sm:block">
         Drag any session to a different day to reschedule. Moved sessions get an
         orange ring; hover and click ↺ to reset to the original plan date. Click a
         session to skip it with a reason — it stays here, marked skipped. Training
         the plan didn’t ask for shows as a ✓ chip; click it to open the activity.
         The coach sees every move and every skip so it can adapt advice.
       </p>
-      <p className="text-gray-600 text-xs mt-3 sm:hidden">
+      <p className="text-gray-500 text-xs leading-relaxed mt-4 sm:hidden">
         Tap a session to edit it or move it to another day. Moved sessions get an
         orange ring; tap ↺ to reset to the original plan date. You can also mark a
         session skipped with a reason. Training the plan didn’t ask for shows as

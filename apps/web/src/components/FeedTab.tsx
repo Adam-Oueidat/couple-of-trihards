@@ -164,11 +164,7 @@ export function FeedTab({
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={onShowActivities}
-          className="w-full cursor-pointer rounded-[10px] border border-gray-800 px-4 py-2.5 text-sm text-gray-400 transition-colors hover:border-gray-700 hover:text-white"
-        >
+        <button type="button" onClick={onShowActivities} className="btn btn-secondary w-full">
           All activities →
         </button>
 
@@ -176,7 +172,7 @@ export function FeedTab({
           <button
             type="button"
             onClick={onUploadPlan}
-            className="w-full cursor-pointer rounded-[14px] border border-dashed border-orange-500/45 px-5 py-5 text-center font-semibold text-orange-500 transition-colors hover:bg-orange-500/5"
+            className="btn btn-secondary btn-lg w-full border-dashed"
           >
             {planState === "finished"
               ? "Plan finished. Upload your next plan →"
@@ -213,9 +209,9 @@ function loadContext(load: TrainingLoadPoint[]): string | undefined {
 
 function DayDivider({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 pt-2 font-data text-[12px] uppercase tracking-[0.1em] text-gray-500">
-      <span className="shrink-0">{children}</span>
-      <span className="h-px flex-1 bg-gray-800" aria-hidden />
+    <div className="flex items-center gap-3 pt-2">
+      <h2 className="label shrink-0">{children}</h2>
+      <span className="h-px flex-1 bg-gray-700" aria-hidden />
     </div>
   );
 }
@@ -280,18 +276,18 @@ function WeekStrip({
   const total = TRIAD.reduce((s, d) => s + d.time(currentWeek), 0) + currentWeek.strengthTime;
 
   return (
-    <section className="space-y-2.5">
+    <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="font-display text-3xl font-bold uppercase leading-none tracking-wide text-white whitespace-nowrap sm:text-4xl">
+        <h2 className="font-display text-3xl font-semibold uppercase leading-none text-white whitespace-nowrap sm:text-4xl">
           Week of {WEEK_OF_FMT.format(new Date(`${currentWeek.weekStart}T00:00:00`))}
         </h2>
-        <span className="font-data text-[12px] text-gray-500 whitespace-nowrap">
+        <span className="meta whitespace-nowrap">
           <abbr title="ISO week number" className="no-underline">W{isoWeek(currentWeek.weekStart)}</abbr>
           {" · "}
           {formatDuration(total)} so far
         </span>
       </div>
-      <div className="flex h-2.5 gap-[3px]" aria-hidden>
+      <div className="flex h-2 gap-1" aria-hidden>
         {TRIAD.map((d) => {
           const typical = avg(d.time);
           // Planned km, when the plan sets them; otherwise this week's time
@@ -303,20 +299,21 @@ function WeekStrip({
           return (
             <div
               key={d.discipline}
-              className="relative overflow-hidden rounded-[3px] bg-gray-800"
+              className="relative overflow-hidden rounded-sm bg-gray-800"
               style={{ flex: Math.max(typical, 1) }}
             >
               <div
-                className="absolute inset-y-0 left-0 rounded-[3px]"
+                className="absolute inset-y-0 left-0 rounded-sm"
                 style={{ width: `${fill * 100}%`, background: DISCIPLINE[d.discipline].color }}
               />
             </div>
           );
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-data text-[12px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-data text-xs tabular-nums">
+        {/* The discipline colour lives in the dot; the figures stay text. */}
         {TRIAD.map((d) => (
-          <span key={d.discipline} className="inline-flex items-center gap-1.5" style={{ color: DISCIPLINE[d.discipline].color }}>
+          <span key={d.discipline} className="inline-flex items-center gap-1.5 text-gray-300">
             <span className="h-2 w-2 rounded-full" style={{ background: DISCIPLINE[d.discipline].color }} />
             {stripLabel(d, currentWeek, target(d.discipline) ? planned[d.discipline]! : null)}
           </span>
@@ -355,28 +352,26 @@ function ActivityCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`block w-full cursor-pointer rounded-[14px] border p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${
-        race
-          ? "border-orange-500/35 bg-gradient-to-br from-orange-500/10 to-gray-900 to-70% hover:border-orange-500/60"
-          : "border-gray-800 bg-gray-900 hover:border-gray-700"
+      className={`block w-full cursor-pointer rounded-[14px] border bg-gray-900 p-5 text-left transition-colors ${
+        race ? "border-orange-500/50 hover:border-orange-500" : "border-gray-700 hover:border-gray-600"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Tag color={cfg.color}>{cfg.label}</Tag>
         {race && <Tag color="var(--accent)">Race</Tag>}
       </div>
-      <h3 className="mt-2.5 text-lg font-medium leading-snug text-white">
+      <h3 className="mt-3 text-lg font-medium leading-snug text-white">
         {activity.name}
       </h3>
-      <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 font-data text-[13px] text-gray-400">
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-data text-[13px] tabular-nums text-gray-400">
         {activity.distance > 0 && <span>{formatActivityDistance(activity)}</span>}
         <span>{formatDuration(activity.moving_time / 60)}</span>
         {activity.distance > 0 && <span>{formatPace(activity)}</span>}
         {activity.average_heartrate != null && <span>{activity.average_heartrate.toFixed(0)} bpm</span>}
       </div>
       {verdict && (
-        <p className="mt-4 flex gap-2.5 border-t border-gray-800 pt-4 text-sm text-gray-400">
-          <span className="shrink-0 font-semibold text-orange-500">Coach read</span>
+        <p className="mt-4 flex gap-2 border-t border-gray-700 pt-4 text-sm text-gray-400">
+          <span className="shrink-0 font-medium text-white">Coach read</span>
           <span className="line-clamp-2">{verdict}</span>
         </p>
       )}
@@ -384,12 +379,11 @@ function ActivityCard({
   );
 }
 
+/** A quiet hairline tag; the colour is one dot, not the whole pill. */
 function Tag({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span
-      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-      style={{ color, background: `color-mix(in srgb, ${color} 16%, transparent)` }}
-    >
+    <span className="tag gap-1.5 text-gray-300">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
       {children}
     </span>
   );
@@ -397,8 +391,8 @@ function Tag({ color, children }: { color: string; children: React.ReactNode }) 
 
 function RailCard({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
-      <h2 className="font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">{label}</h2>
+    <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
+      <h2 className="label">{label}</h2>
       {children}
     </section>
   );
@@ -421,20 +415,20 @@ function FormCard({ trainingLoad }: { trainingLoad: TrainingLoadPoint[] }) {
 
   return (
     <RailCard label="Form">
-      <p className="mt-1.5 font-display text-4xl font-bold uppercase leading-none" style={{ color: tone }}>
+      <p className="mt-2 text-3xl font-medium leading-none" style={{ color: tone }}>
         {form.word}
       </p>
-      <p className="mt-1 text-[13px] text-gray-500">{form.note}</p>
+      <p className="mt-2 text-[13px] text-gray-500">{form.note}</p>
       <div
         className="relative mt-4 h-2 rounded-[3px]"
         style={{ background: "linear-gradient(90deg, var(--err), var(--warn) 35%, var(--inset) 50%, var(--ok))" }}
       >
         <span
-          className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px]"
+          className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
           style={{ left: `${gaugePercent(latest.tsb)}%`, background: "var(--text-primary)", borderColor: tone }}
         />
       </div>
-      <dl className="mt-3 font-data text-[13px]">
+      <dl className="mt-3 font-data text-[13px] tabular-nums">
         <RailRow label="Form" value={`${latest.tsb > 0 ? "+" : ""}${latest.tsb.toFixed(0)}`} />
         <RailRow label="Fitness" value={`${latest.ctl.toFixed(0)} ${arrow}`} />
         <RailRow label="Fatigue" value={latest.atl.toFixed(0)} />
@@ -445,7 +439,7 @@ function FormCard({ trainingLoad }: { trainingLoad: TrainingLoadPoint[] }) {
 
 function RailRow({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="flex justify-between border-t border-gray-800 py-2 first:border-t-0" title={title}>
+    <div className="flex justify-between border-t border-gray-700 py-2 first:border-t-0" title={title}>
       <dt className="text-gray-400">{label}</dt>
       <dd className="text-white">{value}</dd>
     </div>
@@ -477,7 +471,7 @@ export function ThresholdsCard({
 
   return (
     <RailCard label="Thresholds">
-      <dl className="mt-2 font-data text-[13px]">
+      <dl className="mt-2 font-data text-[13px] tabular-nums">
         <RailRow
           label="Run"
           value={runThreshold ? `${formatSecondsAsClock(runThreshold.secPerKm)}/km` : "—"}
@@ -492,7 +486,7 @@ export function ThresholdsCard({
         {showWeight && weight ? <RailRow label="Weight" value={`${weight} kg`} /> : null}
       </dl>
       {runThreshold && (
-        <p className="mt-1 text-[11px] text-gray-600">Run pace {THRESHOLD_SOURCE[runThreshold.source]}</p>
+        <p className="mt-1 text-xs text-gray-500">Run pace {THRESHOLD_SOURCE[runThreshold.source]}</p>
       )}
     </RailCard>
   );

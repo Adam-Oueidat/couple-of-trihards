@@ -110,28 +110,28 @@ export function MisdatedReview({ candidates, edits }: Props) {
     const verb = { run: "ran", ride: "rode", swim: "swam", strength: "trained" }[session.discipline];
     const busy = applying === session.id;
     return (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 rounded-lg border border-gray-800 bg-gray-950/50">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 rounded-lg border border-gray-700 bg-gray-950/50">
         <div className="flex-1 min-w-[16rem]">
           <p className="text-sm font-medium text-white truncate">{session.name}</p>
-          <p className="text-gray-500 text-xs">
+          <p className="meta">
             planned {fmt(session.date)} · {planned}
           </p>
-          <p className="text-gray-400 text-xs mt-1.5">
+          <p className="text-gray-400 text-xs mt-1">
             {verb} <span className="text-white">{done}</span> on{" "}
             {fmt(activity.date)}{" "}
-            <span className="text-gray-600">
+            <span className="text-gray-500">
               — {offsetLabel(offsetDays)}
               {confidence === "partial" && `, ${Math.round(share * 100)}% of planned`}
             </span>
           </p>
-          <p className="text-gray-600 text-xs truncate">&ldquo;{activity.name}&rdquo;</p>
+          <p className="text-gray-500 text-xs truncate">&ldquo;{activity.name}&rdquo;</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => accept(candidate)}
             disabled={busy}
-            className="cursor-pointer rounded-[10px] border border-green-500/40 bg-green-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-green-400 transition-colors hover:border-green-500/70 hover:bg-green-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-sm btn-secondary"
           >
             {busy ? "Moving…" : "That was it"}
           </button>
@@ -141,7 +141,7 @@ export function MisdatedReview({ candidates, edits }: Props) {
               setDismissed((prev) => new Set(prev).add(session.id))
             }
             disabled={busy}
-            className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-gray-400 transition-colors hover:border-gray-600 hover:text-white disabled:opacity-50"
+            className="btn btn-sm btn-quiet"
           >
             No
           </button>
@@ -151,13 +151,13 @@ export function MisdatedReview({ candidates, edits }: Props) {
   }
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h3 className="font-display uppercase tracking-[0.2em] text-[13px] leading-none text-gray-400">
-            Possible matches · {live.length}
+          <h3 className="text-base font-medium text-white">
+            Possible matches <span className="meta ml-1">{live.length}</span>
           </h3>
-          <p className="text-gray-600 text-xs mt-2 max-w-lg">
+          <p className="text-gray-500 text-[13px] mt-1 max-w-lg">
             These are marked missed because the run happened on a different day.
             Nothing moves unless you say so.
           </p>
@@ -166,7 +166,7 @@ export function MisdatedReview({ candidates, edits }: Props) {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="cursor-pointer rounded-[10px] border border-orange-500/40 bg-orange-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300 transition-colors hover:border-orange-500 hover:bg-orange-500/20"
+          className="btn btn-sm btn-primary"
         >
           {open ? "Hide" : `Review ${live.length} possible match${live.length === 1 ? "" : "es"}`}
         </button>
@@ -175,7 +175,7 @@ export function MisdatedReview({ candidates, edits }: Props) {
       {open && (
         <div className="mt-5 space-y-5">
           {error && (
-            <p className="text-red-400 text-xs" role="alert">
+            <p className="text-red-400 text-[13px]" role="alert">
               {error}
             </p>
           )}
@@ -183,7 +183,7 @@ export function MisdatedReview({ candidates, edits }: Props) {
           {full.length > 0 && (
             <section className="space-y-2">
               {partial.length > 0 && (
-                <p className="text-gray-500 text-[11px] uppercase tracking-wider">
+                <p className="label">
                   Full distance
                 </p>
               )}
@@ -195,10 +195,10 @@ export function MisdatedReview({ candidates, edits }: Props) {
 
           {partial.length > 0 && (
             <section className="space-y-2">
-              <p className="text-gray-500 text-[11px] uppercase tracking-wider">
+              <p className="label">
                 Shorter than planned
               </p>
-              <p className="text-gray-600 text-xs">
+              <p className="text-gray-500 text-[13px]">
                 You trained, but cut the session short. Accepting records both —
                 it will show as partial rather than done.
               </p>

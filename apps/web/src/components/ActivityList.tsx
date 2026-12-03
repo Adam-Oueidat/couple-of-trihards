@@ -37,27 +37,22 @@ function sortValue(act: StravaActivity, key: SortKey): number {
 const DISCIPLINE_CONFIG = {
   run: {
     label: "Run",
-    color: "text-green-400",
     badge: "bg-green-500/15 text-green-400 border-green-500/30",
   },
   ride: {
     label: "Ride",
-    color: "text-blue-400",
     badge: "bg-blue-500/15 text-blue-400 border-blue-500/30",
   },
   swim: {
     label: "Swim",
-    color: "text-cyan-400",
     badge: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
   },
   strength: {
     label: "Strength",
-    color: "text-purple-400",
     badge: "bg-purple-500/15 text-purple-400 border-purple-500/30",
   },
   other: {
     label: "Other",
-    color: "text-gray-400",
     badge: "bg-gray-500/15 text-gray-400 border-gray-500/30",
   },
 };
@@ -82,7 +77,7 @@ export function ActivityList({ activities, sortable = false }: Props) {
   const [selected, setSelected] = useState<StravaActivity | null>(null);
 
   if (activities.length === 0) {
-    return <p className="text-gray-500 text-center py-8">No activities found.</p>;
+    return <p className="text-gray-500 text-sm text-center py-8">No activities found</p>;
   }
 
   const sorted = sortable
@@ -96,16 +91,17 @@ export function ActivityList({ activities, sortable = false }: Props) {
     <div>
       {sortable && (
         <div className="flex items-center justify-end gap-2 mb-3">
-          <span className="text-gray-500 text-xs">Sort by</span>
-          <div className="flex gap-1 bg-gray-800 rounded-lg p-1">
+          <span className="meta">Sort by</span>
+          <div className="flex h-8 gap-0.5 rounded-lg border border-gray-700 bg-gray-900 p-0.5">
             {SORT_OPTIONS.map((opt) => (
               <button
                 type="button"
                 key={opt.key}
                 onClick={() => setSortKey(opt.key)}
-                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-500 ${
+                aria-pressed={sortKey === opt.key}
+                className={`px-3 rounded-md text-[13px] font-medium transition-colors duration-150 ease-[var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-500 ${
                   sortKey === opt.key
-                    ? "bg-orange-500 text-accent-fg"
+                    ? "bg-gray-800 text-white"
                     : "text-gray-400 hover:text-white"
                 }`}
               >
@@ -117,7 +113,8 @@ export function ActivityList({ activities, sortable = false }: Props) {
             type="button"
             onClick={() => setDescending((d) => !d)}
             title={descending ? "Descending" : "Ascending"}
-            className="px-2.5 py-1.5 rounded-lg border border-gray-700 hover:border-gray-500 text-gray-300 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+            aria-label={descending ? "Descending" : "Ascending"}
+            className="btn btn-secondary btn-sm w-8 px-0"
           >
             {descending ? "↓" : "↑"}
           </button>
@@ -133,10 +130,10 @@ export function ActivityList({ activities, sortable = false }: Props) {
             type="button"
             key={act.id}
             onClick={() => setSelected(act)}
-            className={`w-full text-left flex items-center gap-3 sm:gap-4 p-3 pl-3.5 rounded-lg border border-gray-700 border-l-[3px] ${DISCIPLINE_STRIPE[discipline]} bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500`}
+            className={`w-full text-left flex items-center gap-3 sm:gap-4 p-3 rounded-lg border border-gray-700 border-l-[3px] ${DISCIPLINE_STRIPE[discipline]} bg-gray-900 cursor-pointer hover:bg-gray-800 transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500`}
           >
             <span
-              className={`flex-shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border ${cfg.badge}`}
+              className={`flex-shrink-0 inline-flex h-6 items-center justify-center gap-1.5 px-2 text-xs font-medium rounded-md border ${cfg.badge}`}
             >
               <DisciplineGlyph discipline={discipline} size={14} />
               {cfg.label}
@@ -144,36 +141,36 @@ export function ActivityList({ activities, sortable = false }: Props) {
 
             <div className="flex-1 min-w-0">
               <p className="text-white font-medium text-sm truncate">{act.name}</p>
-              <p className="text-gray-500 text-xs">{formatDate(act.start_date_local)}</p>
+              <p className="meta">{formatDate(act.start_date_local)}</p>
             </div>
 
-            <div className="flex items-center gap-6 text-sm flex-shrink-0">
+            <div className="flex items-center gap-6 text-sm font-data tabular-nums flex-shrink-0">
               <div className="text-right">
                 {/* Strength has no distance: its headline figure is time. */}
-                <p className={`font-bold ${cfg.color}`}>
+                <p className="text-white font-medium">
                   {discipline === "strength" ? formatDuration(act.moving_time / 60) : formatActivityDistance(act, 2)}
                 </p>
-                <p className="text-gray-500 text-xs">{discipline === "strength" ? "time" : "distance"}</p>
+                <p className="meta">{discipline === "strength" ? "time" : "distance"}</p>
               </div>
               {/* Strength already leads with its time and has no pace. */}
               {discipline !== "strength" && (
                 <>
                   <div className="text-right hidden sm:block">
-                    <p className="text-white font-medium">
+                    <p className="text-gray-300">
                       {formatDuration(act.moving_time / 60)}
                     </p>
-                    <p className="text-gray-500 text-xs">time</p>
+                    <p className="meta">time</p>
                   </div>
                   <div className="text-right hidden md:block">
                     <p className="text-gray-300">{formatPace(act)}</p>
-                    <p className="text-gray-500 text-xs">pace</p>
+                    <p className="meta">pace</p>
                   </div>
                 </>
               )}
               {act.average_heartrate && (
                 <div className="text-right hidden lg:block">
-                  <p className="text-red-400">{act.average_heartrate.toFixed(0)} bpm</p>
-                  <p className="text-gray-500 text-xs">avg HR</p>
+                  <p className="text-gray-300">{act.average_heartrate.toFixed(0)} bpm</p>
+                  <p className="meta">avg HR</p>
                 </div>
               )}
             </div>

@@ -130,13 +130,13 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
           break;
         }
         if (batch.done) {
-          setScanNote(done === 0 ? "Already up to date." : `Scanned ${done} sessions.`);
+          setScanNote(done === 0 ? "Already up to date" : `Scanned ${done} sessions`);
           break;
         }
         // Defensive: a batch reporting neither progress nor completion would
         // otherwise spin this loop until the cap.
         if (batch.processed === 0) break;
-        setScanNote(`Scanned ${done}, ${batch.remaining} to go...`);
+        setScanNote(`Scanned ${done}, ${batch.remaining} to go…`);
         if (i === MAX_BATCHES_PER_PRESS - 1) {
           setScanNote(
             `Scanned ${done} sessions, ${batch.remaining} to go. Press again to continue — this is paced so it does not use up your whole Strava allowance at once.`,
@@ -157,9 +157,9 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
 
   if (zones.source === "none") {
     return (
-      <div className="px-6 py-10 text-center sm:px-7">
-        <p className="font-display text-lg text-gray-300">No heart-rate data yet</p>
-        <p className="mx-auto mt-1.5 max-w-sm text-sm text-gray-500">
+      <div className="px-6 py-10 text-center">
+        <p className="text-base font-medium text-gray-300">No heart-rate data yet</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-gray-500">
           Record a few runs with a heart-rate monitor and this reads back how hard
           you actually trained, how your easy pace is changing, and how your
           interval sessions went.
@@ -169,7 +169,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
   }
 
   return (
-    <div className="p-6 sm:p-7">
+    <div className="p-6">
       <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
         <Readout
           label="Aerobic efficiency"
@@ -220,10 +220,10 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
           session averages and real time in zone are different claims and the
           weaker one must never borrow the stronger one's words. */}
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
+        <span className="label">
           {timeInZone ? "Time in zone" : "Session average HR"}
         </span>
-        <span className="font-data text-[11px] text-gray-600">
+        <span className="meta">
           {range(recap.mixFrom, recap.mixTo)}
         </span>
       </div>
@@ -249,7 +249,7 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
           type="button"
           onClick={scan}
           disabled={scanning}
-          className="cursor-pointer rounded-[10px] border border-orange-500/40 bg-orange-500/10 px-4 py-1.5 font-display text-[12px] uppercase tracking-wider text-orange-300 transition-colors hover:border-orange-500 hover:bg-orange-500/20 disabled:cursor-default disabled:opacity-60"
+          className="btn btn-secondary btn-sm"
         >
           {scanning
             ? "Reading sessions…"
@@ -257,29 +257,29 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
               ? "Scan more sessions"
               : "Scan for real time in zone"}
         </button>
-        <span className="font-data text-[11px] text-gray-600">
+        <span className="meta">
           {coverage.scanned} of {coverage.eligible} sessions read in full
         </span>
       </div>
 
       {scanNote && (
-        <p className="mt-2 max-w-2xl font-data text-[11px] leading-snug text-gray-500">
+        <p className="meta mt-2 max-w-2xl">
           {scanNote}
         </p>
       )}
 
-      <p className="mt-2 font-data text-[11px] text-gray-600">
+      <p className="meta mt-2">
         Zones: {zoneProvenance(zones.source, zones.maxHr)}
       </p>
 
       <Rule className="my-6" />
 
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
+        <span className="label">
           Aerobic efficiency
           <InfoHint text={HINTS.efficiency} />
         </span>
-        <span className="font-data text-[11px] text-gray-600">
+        <span className="meta">
           {range(recap.trendFrom, recap.trendTo)} · speed per heartbeat
         </span>
       </div>
@@ -291,10 +291,10 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
         <>
           <Rule className="my-6" />
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
+            <span className="label">
               Interval sessions
             </span>
-            <span className="font-data text-[11px] text-gray-600">
+            <span className="meta">
               {range(recap.mixFrom, recap.mixTo)}
             </span>
           </div>
@@ -308,10 +308,10 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
                 type="button"
                 onClick={() => setOpenSession(i)}
                 aria-pressed={i === openSession}
-                className={`cursor-pointer rounded-[8px] border px-3 py-1 font-data text-[11px] transition-colors ${
+                className={`h-8 cursor-pointer rounded-lg border border-gray-700 px-3 text-[13px] transition-colors duration-150 ease-[var(--ease-out)] ${
                   i === openSession
-                    ? "border-orange-500 bg-orange-500/15 text-orange-300"
-                    : "border-gray-700 text-gray-500 hover:border-gray-600 hover:text-gray-300"
+                    ? "bg-gray-800 text-white"
+                    : "text-gray-400 hover:text-white"
                 }`}
               >
                 {s.name}
@@ -323,8 +323,8 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
             {session.structure.sets.map((set, i) => (
               <div key={i}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="font-display text-[15px] text-gray-200">{set.label}</span>
-                  <span className="font-data text-[11px] text-gray-500">
+                  <span className="text-sm font-medium text-gray-200">{set.label}</span>
+                  <span className="meta">
                     {set.fadePct !== null && (
                       <>
                         {set.fadePct > 0
@@ -359,10 +359,10 @@ export function QualityPanel({ recap: seed }: { recap: QualityRecap }) {
         <>
           <Rule className="my-6" />
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <span className="font-display text-[12px] uppercase tracking-[0.22em] text-gray-500">
+            <span className="label">
               What it says
             </span>
-            <span className="font-data text-[11px] text-gray-600">
+            <span className="meta">
               read from the figures above
             </span>
           </div>

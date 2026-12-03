@@ -63,59 +63,57 @@ export function PlanCompleteCard({
   const weeks = weeksBetween(plan.startDate, plan.raceDate);
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-[14px] p-6 mb-5">
+    <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-6 mb-5">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
-          <span className="font-display uppercase tracking-[0.2em] text-[13px] leading-none text-gray-400">
-            Plan complete
-          </span>
-          <h3 className="font-display text-2xl uppercase tracking-wide text-white leading-tight mt-3 truncate">
+          <span className="label">Plan complete</span>
+          <h3 className="text-lg font-medium text-white leading-snug mt-1 truncate">
             {plan.raceName || plan.name}
           </h3>
-          <p className="text-gray-500 text-xs mt-1">
+          <p className="meta mt-1">
             {DATE_FMT.format(new Date(plan.raceDate + "T12:00:00"))} · {weeks}-week plan
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-gray-700 bg-gray-800 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+        <span className="tag">
           {when}
         </span>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-6 max-w-sm">
         <div>
-          <div className="font-display text-3xl text-white leading-none">
+          <div className="font-data text-3xl text-white leading-none">
             {done}
-            <span className="text-gray-600">/{adherence.total}</span>
+            <span className="text-gray-500">/{adherence.total}</span>
           </div>
-          <div className="text-gray-500 text-[11px] uppercase tracking-wider mt-1.5">
+          <div className="label mt-2">
             Sessions done
           </div>
         </div>
         <div>
-          <div className="font-display text-3xl text-white leading-none">
+          <div className="font-data text-3xl text-white leading-none">
             {Math.round(adherence.actualKm)}
-            <span className="text-gray-600">/{Math.round(adherence.plannedKm)}</span>
+            <span className="text-gray-500">/{Math.round(adherence.plannedKm)}</span>
           </div>
-          <div className="text-gray-500 text-[11px] uppercase tracking-wider mt-1.5">
-            km actual / planned
+          <div className="label mt-2">
+            Km actual / planned
           </div>
         </div>
       </div>
 
       {adherence.skipped > 0 && (
-        <p className="text-gray-500 text-xs mt-4">
+        <p className="text-gray-500 text-[13px] mt-4">
           {adherence.skipped} session{adherence.skipped === 1 ? "" : "s"} skipped
-          deliberately, counted apart from missed.
+          deliberately, counted apart from missed
         </p>
       )}
 
-      <div className="flex items-center gap-3 mt-6 flex-wrap">
+      <div className="flex items-center gap-2 mt-6 flex-wrap">
         {notDone > 0 && (
           <button
             type="button"
             onClick={() => onViewChange(view === "notDone" ? "none" : "notDone")}
             aria-expanded={view === "notDone"}
-            className="cursor-pointer rounded-[10px] border border-red-500/40 bg-red-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-red-400 transition-colors hover:border-red-500/70 hover:bg-red-500/20"
+            className="btn btn-secondary"
           >
             {view === "notDone" ? "Hide not done" : `Show ${notDone} not done`}
           </button>
@@ -124,7 +122,7 @@ export function PlanCompleteCard({
           type="button"
           onClick={() => onViewChange(view === "all" ? "none" : "all")}
           aria-expanded={view === "all"}
-          className="cursor-pointer rounded-[10px] border border-gray-700 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-gray-300 transition-colors hover:border-gray-600 hover:text-white"
+          className="btn btn-secondary"
         >
           {view === "all" ? "Hide sessions" : `Show all ${adherence.total} sessions`}
         </button>
@@ -132,7 +130,7 @@ export function PlanCompleteCard({
           <button
             type="button"
             onClick={onUploadNew}
-            className="cursor-pointer rounded-[10px] border border-orange-500/40 bg-orange-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300 transition-colors hover:border-orange-500 hover:bg-orange-500/20"
+            className="btn btn-primary"
           >
             Upload your next plan
           </button>

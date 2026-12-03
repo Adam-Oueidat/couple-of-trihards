@@ -17,26 +17,29 @@ function Block({ className = "" }: { className?: string }) {
 
 function Card({ className = "", children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={`rounded-[14px] border border-gray-800 bg-gray-900 p-5 ${className}`}>{children}</div>
+    <div className={`rounded-[14px] border border-gray-700 bg-gray-900 p-5 ${className}`}>{children}</div>
   );
 }
 
 export function DashboardSkeleton() {
   return (
     <div className="min-h-screen bg-gray-950 text-white md:grid md:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen flex-col gap-1 border-r border-gray-800 px-3.5 py-6 md:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col gap-0.5 border-r border-gray-700 px-3 py-6 md:flex">
         {/* The wordmark is static, so it can be real rather than a bar. */}
-        <span className="mb-5 px-2.5 font-display text-2xl font-bold uppercase leading-none tracking-wide text-white">
+        <span className="mb-6 px-3 font-display text-2xl font-semibold uppercase leading-none text-white">
           Tri<span className="text-orange-500">Log</span>
         </span>
+        {/* One bar per 36px nav row, matching the real sidebar's rhythm. */}
         {[0, 1, 2, 3, 4].map((i) => (
-          <Block key={i} className="mx-2.5 my-2 h-4 w-24" />
+          <div key={i} className="flex h-9 items-center px-3">
+            <Block className="h-4 w-24" />
+          </div>
         ))}
       </aside>
 
       <div className="min-w-0">
-        <header className="flex items-center border-b border-gray-800 px-4 py-3 md:hidden">
-          <span className="font-display text-xl font-bold uppercase leading-none tracking-wide text-white">
+        <header className="flex items-center border-b border-gray-700 px-4 py-3 md:hidden">
+          <span className="font-display text-xl font-semibold uppercase leading-none text-white">
             Tri<span className="text-orange-500">Log</span>
           </span>
         </header>
@@ -51,13 +54,13 @@ export function DashboardSkeleton() {
             <Block className="h-3 w-56" />
             <Block className="mt-4 h-3 w-40" />
             <Card className="space-y-4">
-              <Block className="h-5 w-32 rounded-full" />
+              <Block className="h-6 w-32" />
               <Block className="h-9 w-3/4" />
               <Block className="h-24 w-full rounded-lg" />
             </Card>
             {[0, 1].map((i) => (
               <Card key={i} className="space-y-3">
-                <Block className="h-5 w-14 rounded-full" />
+                <Block className="h-6 w-14" />
                 <Block className="h-5 w-1/2" />
                 <Block className="h-4 w-2/3" />
               </Card>

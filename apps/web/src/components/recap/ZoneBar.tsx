@@ -22,15 +22,6 @@ const ZONE_COLORS = [
   "var(--zone-5)",
 ];
 
-/** Matches the pill treatment used by the fitness profile card. */
-const ZONE_PILL = [
-  "bg-[var(--zone-1)]/15 text-[var(--zone-1)] border-[var(--zone-1)]/35",
-  "bg-[var(--zone-2)]/15 text-[var(--zone-2)] border-[var(--zone-2)]/35",
-  "bg-[var(--zone-3)]/15 text-[var(--zone-3)] border-[var(--zone-3)]/35",
-  "bg-[var(--zone-4)]/15 text-[var(--zone-4)] border-[var(--zone-4)]/35",
-  "bg-[var(--zone-5)]/15 text-[var(--zone-5)] border-[var(--zone-5)]/35",
-];
-
 const ZONE_NAMES = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2 max"];
 
 interface Props {
@@ -45,8 +36,8 @@ export function ZoneBar({ values, unit }: Props) {
 
   if (total === 0) {
     return (
-      <p className="font-data text-[11px] text-gray-600">
-        No heart-rate data in this window.
+      <p className="meta">
+        No heart-rate data in this window
       </p>
     );
   }
@@ -58,12 +49,12 @@ export function ZoneBar({ values, unit }: Props) {
 
   return (
     <div>
-      <div className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full">
+      <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-sm">
         {values.map((v, i) =>
           v === 0 ? null : (
             <div
               key={i}
-              className="h-full first:rounded-l-full last:rounded-r-full"
+              className="h-full"
               style={{ width: `${(v / total) * 100}%`, background: ZONE_COLORS[i] }}
               title={`Z${i + 1} ${ZONE_NAMES[i]}: ${format(v)}`}
             />
@@ -71,16 +62,17 @@ export function ZoneBar({ values, unit }: Props) {
         )}
       </div>
 
-      {/* The zone number is text inside the pill, so hue is never the only
+      {/* The zone number is text beside the dot, so hue is never the only
           thing carrying which zone a figure belongs to. */}
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
         {values.map((v, i) => (
-          <span key={i} className="inline-flex items-baseline gap-1.5 font-data text-[11px]">
+          <span key={i} className="meta inline-flex items-center gap-1.5">
             <span
-              className={`rounded-full border px-1.5 py-px text-[10px] font-semibold ${ZONE_PILL[i]}`}
-            >
-              Z{i + 1}
-            </span>
+              aria-hidden
+              className="size-2 rounded-full"
+              style={{ background: ZONE_COLORS[i] }}
+            />
+            <span className="text-gray-300">Z{i + 1}</span>
             <span className="text-gray-400">{format(v)}</span>
             <span className="text-gray-600">{Math.round((v / total) * 100)}%</span>
           </span>

@@ -134,11 +134,11 @@ export function PlannedVsActual({ activities, plan, edits, onUploadNew }: Props)
   // rather than rendering an empty chart and a "Week 1 of 0" header.
   if (weeks.length === 0) {
     return (
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 text-center">
+      <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-8 text-center">
         <p className="text-gray-400 text-sm font-medium">Nothing planned yet</p>
-        <p className="text-gray-600 text-xs mt-1">
+        <p className="text-gray-500 text-[13px] mt-1">
           {plan
-            ? "This plan has no sessions left to show."
+            ? "This plan has no sessions left to show"
             : "Upload a plan above, or add workouts on the calendar, and they will show up here."}
         </p>
       </div>
@@ -182,10 +182,10 @@ export function PlannedVsActual({ activities, plan, edits, onUploadNew }: Props)
           onUploadNew={onUploadNew}
         />
       )}
-      <section className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
+      <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">Planned vs actual</h2>
-          <span className="font-data text-[11px] text-gray-500">
+          <h2 className="text-base font-medium text-white">Planned vs actual</h2>
+          <span className="meta">
             {weeks.length} weeks · {unit.kind === "km" ? `${SPORT_LABEL[unit.sport].toLowerCase()} km` : "hours"}
           </span>
         </div>
@@ -264,7 +264,7 @@ function WeekChart({
               strokeDasharray={h === 0 ? undefined : "3 4"}
             />
             {h > 0 && (
-              <text x={2} y={CHART_H - (h / top) * CHART_H - 3} fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">
+              <text x={2} y={CHART_H - (h / top) * CHART_H - 3} fontSize={11} fill="var(--text-muted)" fontFamily="var(--font-geist-mono)">
                 {h}
                 {unit.kind === "km" ? " km" : "h"}
               </text>
@@ -322,7 +322,7 @@ function WeekChart({
       </svg>
       {tip && shown !== null && (
         <div
-          className="pointer-events-none absolute top-2 z-10 w-48 -translate-x-1/2 rounded-[10px] border border-gray-700 bg-gray-900 p-2.5 font-data text-[11px] shadow-xl"
+          className="pointer-events-none absolute top-2 z-10 w-48 -translate-x-1/2 rounded-lg border border-gray-700 bg-gray-900 p-3 font-data text-xs shadow-lg"
           style={{ left: `${Math.min(86, Math.max(14, ((shown + 0.5) / weeks.length) * 100))}%` }}
         >
           <p className="text-gray-400">
@@ -354,7 +354,7 @@ function WeekChart({
 function Legend({ unit, weeks }: { unit: Unit; weeks: PlanWeek[] }) {
   const present = unit.kind === "km" ? [unit.sport] : SPORTS.filter((s) => weeks.some((w) => w.sports[s]));
   return (
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-data text-[11px] text-gray-400">
+    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-data text-xs text-gray-400">
       {present.map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-[2px]" style={{ background: SPORT_COLOR[s] }} aria-hidden />
@@ -407,25 +407,25 @@ function WeekPanel({
   const sports = SPORTS.filter((s) => week.sports[s]);
 
   return (
-    <section className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
+    <section className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">
+          <p className="meta">
             Week {index + 1} of {total}
-            {week.isCurrentWeek && <span className="ml-2 normal-case tracking-normal text-orange-400">· this week</span>}
+            {week.isCurrentWeek && <span className="ml-2 text-orange-400">· this week</span>}
           </p>
-          <p className="mt-1 font-display text-xl font-bold uppercase tracking-wide text-white">
+          <p className="mt-1 text-lg font-medium text-white">
             {fmt(week.weekStart)}–{fmt(addDays(week.weekStart, 6))}
           </p>
-          {summary.length > 0 && <p className="mt-0.5 text-xs text-gray-500">{summary.join(" · ")}</p>}
+          {summary.length > 0 && <p className="mt-1 text-[13px] text-gray-400">{summary.join(" · ")}</p>}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onPrev}
             disabled={index === 0}
             aria-label="Previous week"
-            className="cursor-pointer rounded-[8px] border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:border-gray-600 disabled:cursor-not-allowed disabled:opacity-30"
+            className="btn btn-sm btn-secondary"
           >
             ←
           </button>
@@ -433,7 +433,7 @@ function WeekPanel({
             <button
               type="button"
               onClick={onToday}
-              className="cursor-pointer rounded-[8px] border border-orange-500/40 px-3 py-1.5 text-xs font-semibold text-orange-400 hover:border-orange-500"
+              className="btn btn-sm btn-secondary"
             >
               This week
             </button>
@@ -443,7 +443,7 @@ function WeekPanel({
             onClick={onNext}
             disabled={index === total - 1}
             aria-label="Next week"
-            className="cursor-pointer rounded-[8px] border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:border-gray-600 disabled:cursor-not-allowed disabled:opacity-30"
+            className="btn btn-sm btn-secondary"
           >
             →
           </button>
@@ -459,7 +459,7 @@ function WeekPanel({
       )}
 
       {week.sessions.length === 0 ? (
-        <p className="text-sm text-gray-500">No planned sessions this week.</p>
+        <p className="text-sm text-gray-500">No planned sessions this week</p>
       ) : (
         <div className="space-y-2">
           {week.sessions.map((s) => (
@@ -495,7 +495,7 @@ function SportProgress({ sport, t, week, unit }: { sport: TrainingDiscipline; t:
           <DisciplineGlyph discipline={sport} size={13} />
           {SPORT_LABEL[sport]}
         </span>
-        <span className="font-data text-[12px] text-gray-400">
+        <span className="font-data text-xs text-gray-400">
           {status}
           {!week.isFuture && p > 0 && ex > 0 && <span className="text-gray-500"> · +{amount(ex, u)} extra</span>}
           {showDue && <span className="text-gray-500"> · {amount(due(t, u), u)} due so far</span>}

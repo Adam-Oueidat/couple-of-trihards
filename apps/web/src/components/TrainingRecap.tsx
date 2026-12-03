@@ -46,22 +46,17 @@ export function TrainingRecap({ block, plan, quality }: Props) {
   )}`;
 
   return (
-    <section className="relative overflow-hidden rounded-[14px] border border-gray-800 bg-gray-900">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-gray-800 px-6 py-4 sm:px-7">
+    <section className="relative overflow-hidden rounded-[14px] border border-gray-700 bg-gray-900">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-gray-700 px-6 py-4">
         <div className="flex items-baseline gap-3">
-          <span
-            className="h-3.5 w-[3px] flex-shrink-0 self-center rounded-full"
-            style={{ background: "var(--accent)" }}
-            aria-hidden
-          />
-          <h2 className="font-display text-[13px] uppercase leading-none tracking-[0.2em] text-gray-400">
+          <h2 className="text-base font-medium text-white">
             {active === "block"
               ? `The last ${BLOCK_WEEKS} weeks`
               : active === "plan"
                 ? "Your last plan"
                 : "Training quality"}
           </h2>
-          <span className="font-data text-[11px] text-gray-600 max-sm:hidden">
+          <span className="meta max-sm:hidden">
             {active === "block"
               ? range
               : active === "plan"
@@ -71,7 +66,7 @@ export function TrainingRecap({ block, plan, quality }: Props) {
         </div>
 
         <div
-          className="flex gap-1 rounded-lg bg-gray-800 p-1"
+          className="flex h-8 gap-0.5 rounded-lg border border-gray-700 bg-gray-900 p-0.5"
           role="tablist"
           aria-label="Recap view"
         >
@@ -92,10 +87,10 @@ export function TrainingRecap({ block, plan, quality }: Props) {
                 role="tab"
                 aria-selected={active === key}
                 onClick={() => setView(key)}
-                className={`cursor-pointer rounded-md px-3 py-1 font-display text-[12px] uppercase tracking-wider transition-colors ${
+                className={`cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors duration-150 ease-[var(--ease-out)] ${
                   active === key
-                    ? "bg-orange-500 text-accent-fg"
-                    : "text-gray-500 hover:text-white"
+                    ? "bg-gray-800 text-white"
+                    : "text-gray-400 hover:text-white"
                 }`}
               >
                 {label}

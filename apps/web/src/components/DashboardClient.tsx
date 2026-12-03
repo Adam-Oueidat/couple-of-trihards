@@ -287,11 +287,11 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
   }
 
   const syncStatus = (
-    <div className="flex flex-wrap items-center gap-2 font-data text-[11px] text-gray-500">
+    <div className="flex flex-wrap items-center gap-2">
       {agoLabel && (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="meta inline-flex items-center gap-1.5">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${syncState === "unreachable" ? "bg-orange-500" : "bg-[var(--ok)]"} ${pending ? "animate-pulse" : ""}`}
+            className={`h-1.5 w-1.5 rounded-full ${syncState === "unreachable" ? "bg-[var(--warn)]" : "bg-[var(--ok)]"}`}
             aria-hidden="true"
           />
           {syncState === "unreachable" ? (
@@ -312,7 +312,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
         onClick={refresh}
         disabled={pending}
         aria-label="Sync data from Strava"
-        className="ml-auto cursor-pointer rounded-[8px] border border-gray-800 px-2.5 py-1 text-gray-400 transition-colors hover:border-gray-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+        className="btn btn-secondary btn-sm ml-auto"
       >
         {pending ? "Syncing…" : "Sync"}
       </button>
@@ -322,18 +322,18 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
   return (
     <div className="min-h-screen bg-gray-950 text-white md:grid md:grid-cols-[220px_minmax(0,1fr)]">
       {/* Sidebar: md and up. */}
-      <aside className="sticky top-0 hidden h-screen flex-col gap-1 border-r border-gray-800 px-3.5 py-6 md:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-gray-700 px-3 py-6 md:flex">
         <Link
           href="/dashboard"
           aria-label="TriLog — go to dashboard"
-          className="mb-5 cursor-pointer rounded px-2.5 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+          className="mb-6 cursor-pointer rounded px-3 transition-opacity hover:opacity-80"
         >
-          <span className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white">
+          <span className="font-display text-2xl font-semibold uppercase leading-none text-white">
             Tri<span className="text-orange-500">Log</span>
           </span>
         </Link>
 
-        <nav className="flex flex-col gap-1" aria-label="Main">
+        <nav className="flex flex-col gap-0.5" aria-label="Main">
           {PRIMARY.map((item) => (
             <NavItem key={item.id} active={tab === item.id} onClick={() => go(item.id)}>
               {item.label}
@@ -345,15 +345,15 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="px-2.5">{syncStatus}</div>
-          <div className="flex items-center gap-2 border-t border-gray-800 pt-3">
+          <div className="px-3">{syncStatus}</div>
+          <div className="flex items-center gap-2 border-t border-gray-700 pt-3">
             {/* The athlete's own page: thresholds, fitness, goals, account. */}
             <button
               type="button"
               onClick={() => go("profile")}
               aria-current={tab === "profile" ? "page" : undefined}
-              className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors ${
-                tab === "profile" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-900 hover:text-white"
+              className={`flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-left transition-colors ${
+                tab === "profile" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"
               }`}
             >
               <Avatar athlete={athlete} size="sm" />
@@ -368,9 +368,9 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
 
       <div className="min-w-0">
         {/* Phone header. */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-gray-800 bg-gray-950/95 px-4 py-3 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-gray-700 bg-gray-950/95 px-4 py-3 backdrop-blur md:hidden">
           <Link href="/dashboard" aria-label="TriLog — go to dashboard" className="cursor-pointer">
-            <span className="font-display text-xl font-bold uppercase leading-none tracking-wide text-white">
+            <span className="font-display text-xl font-semibold uppercase leading-none text-white">
               Tri<span className="text-orange-500">Log</span>
             </span>
           </Link>
@@ -390,7 +390,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             home indicator), so the last card can always scroll fully into view. */}
         <main className="mx-auto max-w-[1080px] px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] pt-6 md:px-8 md:pb-28 md:pt-8">
           {tab !== "feed" && (
-            <h1 className="mb-6 font-display text-4xl font-bold uppercase leading-none tracking-wide text-white">
+            <h1 className="mb-6 font-display text-4xl font-semibold uppercase leading-none text-white">
               {TAB_TITLES[tab]}
             </h1>
           )}
@@ -440,22 +440,20 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
           ) : tab === "calendar" ? (
             <CalendarTab activities={planActivities} plan={plan.plan} edits={edits} />
           ) : tab === "activities" ? (
-            <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
-              <p className="mb-4 font-data text-[11px] uppercase tracking-[0.12em] text-gray-500">
-                Last 12 weeks
-              </p>
+            <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
+              <h2 className="label mb-4">Last 12 weeks</h2>
               <ActivityList activities={activities} sortable />
             </div>
           ) : tab === "recap" ? (
             <div className="space-y-6">
               <OverviewHero currentWeek={currentWeek} trainingLoad={recentLoad} />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
-                  <SectionLabel>Weekly Volume</SectionLabel>
+                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
+                  <SectionLabel>Weekly volume</SectionLabel>
                   <WeeklyVolumeChart data={recentWeeks} />
                 </div>
-                <div className="rounded-[14px] border border-gray-800 bg-gray-900 p-5">
-                  <SectionLabel>Training Load · ATL / CTL / TSB</SectionLabel>
+                <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
+                  <SectionLabel>Training load · ATL / CTL / TSB</SectionLabel>
                   <TrainingLoadChart data={recentLoad} />
                 </div>
               </div>
@@ -478,7 +476,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             setAsk("");
             openCoach(text || undefined);
           }}
-          className={`fixed inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[1016px] items-center gap-2 rounded-[14px] border border-gray-800 bg-gray-900 py-2 pl-4 pr-2 shadow-2xl shadow-black/40 transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none md:bottom-5 md:left-[calc(220px+2rem)] md:right-8 ${
+          className={`fixed inset-x-4 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[1016px] items-center gap-2 rounded-[14px] border border-gray-700 bg-gray-900 py-2 pl-4 pr-2 shadow-lg shadow-black/20 transition-[translate,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:bottom-5 md:left-[calc(220px+2rem)] md:right-8 ${
             coachOpen ? "hidden" : ""
           } ${askHidden ? "max-md:pointer-events-none max-md:translate-y-[calc(100%+72px)] max-md:opacity-0" : ""}`}
         >
@@ -488,7 +486,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             onFocus={() => setAskFocused(true)}
             onBlur={() => setAskFocused(false)}
             aria-label="Ask your coach"
-            placeholder="Ask your coach anything…"
+            placeholder="Ask your coach"
             className="min-w-0 flex-1 bg-transparent text-base text-white placeholder-gray-500 focus:outline-none md:text-sm"
           />
           {/* Back into the conversation without having to ask something new.
@@ -496,13 +494,13 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
           <button
             type="button"
             onClick={() => openCoach()}
-            className="cursor-pointer rounded-[10px] border border-gray-800 px-3 py-2 text-sm font-medium text-gray-400 transition-colors hover:border-gray-600 hover:text-white focus-visible:outline-2 focus-visible:outline-orange-500 max-md:hidden"
+            className="btn btn-secondary max-md:hidden"
           >
             Open chat
           </button>
           <button
             type="submit"
-            className="cursor-pointer rounded-[10px] bg-orange-500 px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
+            className="btn btn-primary"
           >
             Ask
           </button>
@@ -512,7 +510,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
       {/* Phone tab bar. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-gray-800 bg-gray-950/95 px-2 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-gray-700 bg-gray-950/95 px-2 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 backdrop-blur md:hidden"
       >
         {PRIMARY.map((item) => (
           <TabButton key={item.id} active={tab === item.id && !coachOpen} onClick={() => go(item.id)}>
@@ -534,7 +532,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
             coachOpen ? "" : "hidden"
           }`}
         >
-          <div className="h-full shadow-2xl shadow-black/60">
+          <div className="h-full shadow-xl shadow-black/30">
             <CoachChat queued={queued} onClose={() => setCoachOpen(false)} />
           </div>
         </div>
@@ -557,11 +555,14 @@ function NavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-orange-500 ${
-        active ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-900 hover:text-white"
+      className={`relative flex h-9 w-full cursor-pointer items-center rounded-lg px-3 text-left text-sm font-medium transition-colors ${
+        active ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800 hover:text-white"
       }`}
     >
-      {active && <span className="-ml-1.5 h-4 w-[3px] rounded-sm bg-orange-500" aria-hidden />}
+      {/* Absolutely placed so the label never shifts when the row turns active. */}
+      {active && (
+        <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-sm bg-orange-500" aria-hidden />
+      )}
       {children}
     </button>
   );
@@ -581,11 +582,11 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-md px-1 py-1 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-orange-500 ${
-        active ? "text-white" : "text-gray-500"
+      className={`flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-md px-1 py-1 text-xs font-medium transition-colors ${
+        active ? "text-white" : "text-gray-500 hover:text-white"
       }`}
     >
-      <span className={`h-1 w-6 rounded-sm ${active ? "bg-orange-500" : "bg-gray-800"}`} aria-hidden />
+      <span className={`h-1 w-6 rounded-sm ${active ? "bg-orange-500" : "bg-transparent"}`} aria-hidden />
       {children}
     </button>
   );
@@ -602,14 +603,14 @@ function Avatar({
   const box = size === "sm" ? "h-7 w-7 text-[13px]" : "";
   if (athlete.profile) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={athlete.profile} alt="" className={`${box} rounded-full border-2 border-orange-500`} />;
+    return <img src={athlete.profile} alt="" className={`${box} rounded-full border border-gray-700`} />;
   }
   return (
     <span
-      className={`${box} flex shrink-0 items-center justify-center rounded-full border-2 border-orange-500 font-display font-bold uppercase text-white`}
+      className={`${box} flex shrink-0 items-center justify-center rounded-full border border-gray-700 bg-gray-800 font-medium text-white`}
       aria-hidden
     >
-      {athlete.firstname[0]}
+      {athlete.firstname[0]?.toUpperCase()}
     </span>
   );
 }

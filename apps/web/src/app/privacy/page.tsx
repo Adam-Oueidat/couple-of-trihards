@@ -17,7 +17,7 @@ const UPDATED = "9 November 2026";
  */
 export default function PrivacyPage() {
   const contact = CONTACT_EMAIL ? (
-    <a href={`mailto:${CONTACT_EMAIL}`} className="text-orange-400 underline-offset-2 hover:underline">
+    <a href={`mailto:${CONTACT_EMAIL}`} className="text-white underline underline-offset-2 hover:text-orange-500">
       {CONTACT_EMAIL}
     </a>
   ) : (
@@ -26,12 +26,12 @@ export default function PrivacyPage() {
 
   return (
     <main className="min-h-screen bg-gray-950 px-4 py-12">
-      <article className="mx-auto max-w-2xl text-[15px] leading-relaxed text-gray-300">
-        <Link href="/" className="font-data text-[11px] uppercase tracking-[0.12em] text-gray-500 hover:text-white">
+      <article className="mx-auto max-w-2xl text-base leading-relaxed text-gray-300">
+        <Link href="/" className="text-sm text-gray-500 transition-colors hover:text-white">
           ← TriLog
         </Link>
-        <h1 className="mt-4 font-display text-5xl font-bold uppercase tracking-wide text-white">Privacy</h1>
-        <p className="mt-2 font-data text-[12px] text-gray-500">Last updated {UPDATED}</p>
+        <h1 className="mt-4 font-display text-5xl font-semibold uppercase text-white">Privacy</h1>
+        <p className="meta mt-2">Last updated {UPDATED}</p>
 
         <p className="mt-6">
           TriLog is an invite-only training coach for triathletes. To coach you it reads your training from
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
         <Section title="What we store">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <strong className="text-white">Your Strava account and activities.</strong> Your Strava athlete id,
+              <strong className="font-medium text-white">Your Strava account and activities.</strong> Your Strava athlete id,
               name and profile photo link, and your activities with their heart rate, power, pace and cadence. We
               ask Strava for read access only (<code className="font-data text-[13px]">read</code>,{" "}
               <code className="font-data text-[13px]">activity:read_all</code>,{" "}
@@ -50,26 +50,26 @@ export default function PrivacyPage() {
               are cached so the app does not ask Strava for them on every page.
             </li>
             <li>
-              <strong className="text-white">Strava access tokens</strong>, so the app can sync in the background.
+              <strong className="font-medium text-white">Strava access tokens</strong>, so the app can sync in the background.
               They are kept in our database and in your encrypted session cookie.
             </li>
             <li>
-              <strong className="text-white">Your training plans</strong>: plans you upload (the document is read
+              <strong className="font-medium text-white">Your training plans</strong>: plans you upload (the document is read
               to pull out the sessions; the sessions are kept, not the file), plans the coach writes for you, and
               your moves, skips and edits to sessions.
             </li>
             <li>
-              <strong className="text-white">What you tell the coach</strong>: your chats, your goals, and the
+              <strong className="font-medium text-white">What you tell the coach</strong>: your chats, your goals, and the
               notes the coach keeps from them, such as an injury, the days you can train or the kit you have. You
               can see those notes, and remove any of them, under{" "}
               <span className="text-white">Profile → What your coach remembers</span>.
             </li>
             <li>
-              <strong className="text-white">What the app works out</strong>: activity analyses, training load,
+              <strong className="font-medium text-white">What the app works out</strong>: activity analyses, training load,
               personal bests and training-quality reads.
             </li>
             <li>
-              <strong className="text-white">Your license key</strong>, which ties your account to your invite.
+              <strong className="font-medium text-white">Your license key</strong>, which ties your account to your invite.
             </li>
           </ul>
         </Section>
@@ -86,18 +86,18 @@ export default function PrivacyPage() {
         <Section title="Who else handles it">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              <strong className="text-white">Strava</strong>, where your activities come from.
+              <strong className="font-medium text-white">Strava</strong>, where your activities come from.
             </li>
             <li>
-              <strong className="text-white">Anthropic</strong>, whose Claude models power the coach. When you chat,
+              <strong className="font-medium text-white">Anthropic</strong>, whose Claude models power the coach. When you chat,
               ask for an analysis, or have a plan written or read, the relevant training data, notes and messages
               are sent to Anthropic&apos;s API to produce the answer.
             </li>
             <li>
-              <strong className="text-white">Turso</strong>, which hosts the database.
+              <strong className="font-medium text-white">Turso</strong>, which hosts the database.
             </li>
             <li>
-              <strong className="text-white">Amazon Web Services</strong>, which runs the app, in its EU (Ireland)
+              <strong className="font-medium text-white">Amazon Web Services</strong>, which runs the app, in its EU (Ireland)
               region.
             </li>
           </ul>
@@ -112,16 +112,16 @@ export default function PrivacyPage() {
             TriLog uses no analytics, advertising or tracking, and no third-party cookies. It keeps three things in
             your browser, each needed for something you asked for, which is why there is no consent banner:
           </p>
-          <div className="mt-3 overflow-hidden rounded-[10px] border border-gray-800">
+          <div className="mt-3 overflow-hidden rounded-lg border border-gray-700">
             <table className="w-full text-left text-[13px]">
-              <thead className="bg-gray-900 font-data text-[11px] uppercase tracking-[0.1em] text-gray-500">
+              <thead className="bg-gray-900 text-xs text-gray-500">
                 <tr>
                   <th className="px-3 py-2 font-normal">Name</th>
                   <th className="px-3 py-2 font-normal">What it is for</th>
                   <th className="px-3 py-2 font-normal">Kept for</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-800">
+              <tbody className="divide-y divide-gray-700">
                 <tr>
                   <td className="px-3 py-2 font-data text-gray-200">trihard_session</td>
                   <td className="px-3 py-2">Keeps you signed in. Encrypted, and not readable by scripts.</td>
@@ -167,7 +167,7 @@ export default function PrivacyPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-10">
-      <h2 className="mb-3 font-display text-2xl font-bold uppercase tracking-wide text-white">{title}</h2>
+      <h2 className="mb-3 text-lg font-medium text-white">{title}</h2>
       {children}
     </section>
   );
