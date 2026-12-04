@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { isAdminAthlete, resolveSession, type ResolvedSession } from "@/lib/auth";
 import { getSession } from "@/lib/session";
@@ -27,6 +28,12 @@ import { getOverrides } from "@/lib/plan-overrides";
 import { getQualityProfiles } from "@/lib/quality-scan";
 import { getWorkouts } from "@/lib/workouts";
 import { getRecentAnalyses } from "@/lib/analyses";
+import {
+  CALENDAR_DATE_COOKIE,
+  CALENDAR_VIEW_COOKIE,
+  parseCalendarDate,
+  parseCalendarView,
+} from "@/components/calendar/calendar-prefs";
 
 // What the activity lists, calendar, and plan tabs render. The full year of
 // history backs the training-load calculation only — we slice down to this
@@ -226,6 +233,14 @@ async function DashboardData({ resolved, athlete }: DashboardDataProps) {
     strengthTime: 0,
   };
 
+  // Where the athlete left the calendar, so a reload paints that week (or
+  // month) straight away. Unknown or malformed values fall back to this month.
+  const cookieStore = await cookies();
+  const calendarPrefs = {
+    view: parseCalendarView(cookieStore.get(CALENDAR_VIEW_COOKIE)?.value),
+    date: parseCalendarDate(cookieStore.get(CALENDAR_DATE_COOKIE)?.value),
+  };
+
   return (
     <DashboardClient
       currentWeek={currentWeek}
@@ -245,6 +260,7 @@ async function DashboardData({ resolved, athlete }: DashboardDataProps) {
       customWorkouts={customWorkouts}
       isAdmin={isAdminAthlete(resolved.stravaAthleteId)}
       today={today}
+      calendarPrefs={calendarPrefs}
       runThreshold={runThreshold}
       analyses={analyses}
     />

@@ -27,6 +27,9 @@ import {
 import { MonthGrid, type DragPayload } from "./calendar/MonthGrid";
 import { MobileAgenda, type AgendaDay } from "./calendar/MobileAgenda";
 import { WeekAgenda } from "./calendar/WeekAgenda";
+import { calendarDateString, type CalendarView } from "./calendar/calendar-prefs";
+
+export type { CalendarView };
 
 // Opened from an unplanned-activity chip; carries recharts, so it loads on click.
 const ActivityDetailModal = dynamic(
@@ -49,7 +52,6 @@ const DAY_MONTH_YEAR_FMT = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export type CalendarView = "month" | "week";
 
 /** "30 Nov – 6 Dec 2026", or "1 – 7 Dec 2026" within one month. */
 function weekTitle(start: Date): string {
@@ -82,7 +84,8 @@ interface Props {
    * Month or week, and a day inside the period on screen. Both are owned by
    * the dashboard shell for the same reason as `edits`: the calendar unmounts
    * on every tab switch, so state held here dropped back to this month each
-   * time the athlete came back.
+   * time the athlete came back. The shell also saves them for the next
+   * reload (see calendar-prefs).
    */
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
@@ -92,9 +95,7 @@ interface Props {
 
 const DRAG_MIME = "application/x-trihard";
 
-function toDateStr(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const toDateStr = calendarDateString;
 
 function addDays(d: Date, n: number): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
