@@ -25,7 +25,8 @@ import {
   type EditSessionFormState,
 } from "./calendar/EditSessionModal";
 import { MonthGrid, type DragPayload } from "./calendar/MonthGrid";
-import { MobileAgenda } from "./calendar/MobileAgenda";
+import { MobileAgenda, type AgendaDay } from "./calendar/MobileAgenda";
+import { WeekAgenda } from "./calendar/WeekAgenda";
 
 // Opened from an unplanned-activity chip; carries recharts, so it loads on click.
 const ActivityDetailModal = dynamic(
@@ -40,6 +41,27 @@ const MONTH_TITLE_FMT = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   year: "numeric",
 });
+
+const DAY_MONTH_FMT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const DAY_MONTH_YEAR_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+type CalendarView = "month" | "week";
+
+/** "30 Nov – 6 Dec 2026", or "1 – 7 Dec 2026" within one month. */
+function weekTitle(start: Date): string {
+  const end = addDays(start, 6);
+  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
+    return `${start.getDate()} – ${DAY_MONTH_YEAR_FMT.format(end)}`;
+  }
+  const head = start.getFullYear() === end.getFullYear()
+    ? DAY_MONTH_FMT.format(start)
+    : DAY_MONTH_YEAR_FMT.format(start);
+  return `${head} – ${DAY_MONTH_YEAR_FMT.format(end)}`;
+}
 
 interface Props {
   activities: StravaActivity[];
@@ -62,6 +84,16 @@ const DRAG_MIME = "application/x-trihard";
 
 function toDateStr(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+/** The Monday on or before `d`, at local midnight. Weeks run Monday to Sunday. */
+function startOfWeek(d: Date): Date {
+  const day = d.getDay();
+  return addDays(d, -(day === 0 ? 6 : day - 1));
 }
 
 function monthGrid(year: number, month: number): Date[][] {
@@ -96,6 +128,7 @@ export function CalendarTab({ activities, plan, edits }: Props) {
     reloadWorkouts: loadWorkouts,
   } = edits;
   const [viewDate, setViewDate] = useState(() => new Date());
+  const [view, setView] = useState<CalendarView>("month");
   const [form, setForm] = useState<AddFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,6 +161,29 @@ export function CalendarTab({ activities, plan, edits }: Props) {
   const month = viewDate.getMonth();
   const weeks = monthGrid(year, month);
   const today = toDateStr(new Date());
+  const weekStart = startOfWeek(viewDate);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+
+  // Whether the period on screen already holds today, which hides "Today".
+  const now = new Date();
+  const showingToday =
+    view === "week"
+      ? toDateStr(weekStart) === toDateStr(startOfWeek(now))
+      : now.getFullYear() === year && now.getMonth() === month;
+
+  function step(dir: -1 | 1) {
+    setViewDate(view === "week" ? addDays(weekStart, 7 * dir) : new Date(year, month + dir, 1));
+  }
+
+  function switchView(next: CalendarView) {
+    if (next === view) return;
+    // Month to week lands on the week holding today when today is in the month
+    // on screen, otherwise on the month's first week. Week to month keeps
+    // viewDate as it is: it is a day of the week, so the month holds it.
+    if (next === "week" && !showingToday) setViewDate(new Date(year, month, 1));
+    if (next === "week" && showingToday) setViewDate(new Date());
+    setView(next);
+  }
 
   // Apply overrides to plan sessions to get current scheduled dates
   const planSessions = useMemo(
@@ -183,6 +239,18 @@ export function CalendarTab({ activities, plan, edits }: Props) {
     if (extra.length > 0) unplannedByDate.set(day, extra);
   }
 
+  const dayOf = (d: Date): AgendaDay => {
+    const dateStr = toDateStr(d);
+    return {
+      date: d,
+      dateStr,
+      sessions: planByDate.get(dateStr) ?? [],
+      custom: workoutsByDate.get(dateStr) ?? [],
+      done: doneByDate.get(dateStr),
+      unplanned: unplannedByDate.get(dateStr) ?? [],
+    };
+  };
+
   // Mobile agenda source: the viewed month's days that are worth listing —
   // anything with a planned session or a custom workout, plus today so there
   // is always somewhere to add one. Below `sm` this replaces the 7-column
@@ -190,17 +258,7 @@ export function CalendarTab({ activities, plan, edits }: Props) {
   const agendaDays = weeks
     .flat()
     .filter((d) => d.getMonth() === month)
-    .map((d) => {
-      const dateStr = toDateStr(d);
-      return {
-        date: d,
-        dateStr,
-        sessions: planByDate.get(dateStr) ?? [],
-        custom: workoutsByDate.get(dateStr) ?? [],
-        done: doneByDate.get(dateStr),
-        unplanned: unplannedByDate.get(dateStr) ?? [],
-      };
-    })
+    .map(dayOf)
     .filter(
       (d) =>
         d.sessions.length > 0 ||
@@ -573,33 +631,122 @@ export function CalendarTab({ activities, plan, edits }: Props) {
 
   return (
     <div className="bg-gray-900 border border-gray-700 rounded-[14px] p-5 max-sm:p-4">
-      <div className="flex items-center justify-between mb-4 max-sm:flex-wrap max-sm:gap-y-2">
-        <h2 className="text-base font-medium text-white">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="mr-auto text-base font-medium text-white">
           Training calendar
         </h2>
-        <div className="flex items-center gap-2">
+        <div
+          className="flex h-8 gap-0.5 rounded-lg border border-gray-700 bg-gray-900 p-0.5"
+          role="tablist"
+          aria-label="Calendar view"
+        >
+          {(
+            [
+              ["month", "Month"],
+              ["week", "Week"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => switchView(key)}
+              className={`cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors duration-150 ease-[var(--ease-out)] ${
+                view === key ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 max-sm:w-full">
           <button
             type="button"
-            onClick={() => setViewDate(new Date(year, month - 1, 1))}
-            aria-label="Previous month"
+            onClick={() => step(-1)}
+            aria-label={view === "week" ? "Previous week" : "Previous month"}
             className="btn btn-sm btn-secondary max-sm:h-10"
           >
             ←
           </button>
-          <span className="text-white font-medium text-sm w-36 max-sm:w-auto max-sm:flex-1 text-center">
-            {MONTH_TITLE_FMT.format(viewDate)}
+          <span
+            aria-live="polite"
+            className="text-white font-medium text-sm w-44 max-sm:w-auto max-sm:flex-1 text-center"
+          >
+            {view === "week" ? weekTitle(weekStart) : MONTH_TITLE_FMT.format(viewDate)}
           </span>
           <button
             type="button"
-            onClick={() => setViewDate(new Date(year, month + 1, 1))}
-            aria-label="Next month"
+            onClick={() => step(1)}
+            aria-label={view === "week" ? "Next week" : "Next month"}
             className="btn btn-sm btn-secondary max-sm:h-10"
           >
             →
           </button>
+          {/* Always rendered so the arrows never shift; disabled while the
+              period on screen already holds today. */}
+          <button
+            type="button"
+            onClick={() => setViewDate(new Date())}
+            disabled={showingToday}
+            className="btn btn-sm btn-quiet max-sm:h-10"
+          >
+            Today
+          </button>
         </div>
       </div>
 
+      {/* No plan of their own means no plan at all: say so, rather than let an
+          empty week read as a week of rest. */}
+      {!plan && (
+        <div className="mb-4 rounded-lg border border-dashed border-gray-700 px-4 py-3">
+          <p className="text-sm font-medium text-gray-300">No plan yet</p>
+          <p className="mt-0.5 text-[13px] text-gray-500">
+            Upload a plan on the Plan tab and its sessions land here, dated. Until then
+            this shows only the workouts you add and the activities you record.
+          </p>
+        </div>
+      )}
+
+      {view === "week" ? (
+        <>
+          <MonthGrid
+            weeks={[weekDays]}
+            month={null}
+            tall
+            today={today}
+            toDateStr={toDateStr}
+            planByDate={planByDate}
+            workoutsByDate={workoutsByDate}
+            doneByDate={doneByDate}
+            unplannedByDate={unplannedByDate}
+            openActivity={setOpenActivity}
+            dragOverDate={dragOverDate}
+            draggingId={draggingId}
+            onDragStart={onDragStart}
+            endDrag={endDrag}
+            onDayDragOver={onDayDragOver}
+            onDayDragLeave={onDayDragLeave}
+            onDayDrop={onDayDrop}
+            setForm={setForm}
+            openSessionEditor={openSessionEditor}
+            openWorkoutEditor={openWorkoutEditor}
+            removeWorkout={removeWorkout}
+            resetMove={resetMove}
+          />
+          <WeekAgenda
+            days={weekDays.map(dayOf)}
+            today={today}
+            openActivity={setOpenActivity}
+            setForm={setForm}
+            openSessionEditor={openSessionEditor}
+            openWorkoutEditor={openWorkoutEditor}
+            removeWorkout={removeWorkout}
+            resetMove={resetMove}
+          />
+        </>
+      ) : (
+        <>
       {/* Month grid — desktop only. Left exactly as it was; below `sm` it is
           display:none and the agenda further down takes over. */}
       <MonthGrid
@@ -644,6 +791,8 @@ export function CalendarTab({ activities, plan, edits }: Props) {
         removeWorkout={removeWorkout}
         resetMove={resetMove}
       />
+        </>
+      )}
 
       <p className="text-gray-500 text-xs leading-relaxed mt-4 hidden sm:block">
         Drag a session to move it, or click it to skip it. Your coach sees every change
