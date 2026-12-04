@@ -49,7 +49,7 @@ const DAY_MONTH_YEAR_FMT = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-type CalendarView = "month" | "week";
+export type CalendarView = "month" | "week";
 
 /** "30 Nov – 6 Dec 2026", or "1 – 7 Dec 2026" within one month. */
 function weekTitle(start: Date): string {
@@ -78,6 +78,13 @@ interface Props {
    * original dates before snapping the moved sessions into place.
    */
   edits: PlanEdits;
+  /**
+   * Month or week, owned by the dashboard shell for the same reason as
+   * `edits`: the calendar unmounts on every tab switch, so state held here
+   * dropped back to Month each time the athlete came back.
+   */
+  view: CalendarView;
+  onViewChange: (view: CalendarView) => void;
 }
 
 const DRAG_MIME = "application/x-trihard";
@@ -118,7 +125,7 @@ function monthGrid(year: number, month: number): Date[][] {
 
 
 
-export function CalendarTab({ activities, plan, edits }: Props) {
+export function CalendarTab({ activities, plan, edits, view, onViewChange }: Props) {
   const {
     overrides,
     workouts,
@@ -128,7 +135,6 @@ export function CalendarTab({ activities, plan, edits }: Props) {
     reloadWorkouts: loadWorkouts,
   } = edits;
   const [viewDate, setViewDate] = useState(() => new Date());
-  const [view, setView] = useState<CalendarView>("month");
   const [form, setForm] = useState<AddFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +188,7 @@ export function CalendarTab({ activities, plan, edits }: Props) {
     // viewDate as it is: it is a day of the week, so the month holds it.
     if (next === "week" && !showingToday) setViewDate(new Date(year, month, 1));
     if (next === "week" && showingToday) setViewDate(new Date());
-    setView(next);
+    onViewChange(next);
   }
 
   // Apply overrides to plan sessions to get current scheduled dates

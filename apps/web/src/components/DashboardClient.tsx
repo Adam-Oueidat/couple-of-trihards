@@ -59,7 +59,7 @@ const PlannedVsActual = dynamic(
   // depends on the plan, so a fixed grey block only read as a broken card.
   { ssr: false, loading: () => null },
 );
-import { CalendarTab } from "./CalendarTab";
+import { CalendarTab, type CalendarView } from "./CalendarTab";
 import { PlanSourceCard } from "./PlanSourceCard";
 import { CreatePlanDialog } from "./plan-draft/CreatePlanDialog";
 import { PlanDraftPanel } from "./plan-draft/PlanDraftPanel";
@@ -211,6 +211,9 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
     { overrides: planOverrides, workouts: customWorkouts },
     tab === "calendar" || tab === "plan" ? `${tab}:${refreshKey}` : null,
   );
+
+  // Month or week on the calendar, kept here so it survives tab switches.
+  const [calendarView, setCalendarView] = useState<CalendarView>("month");
 
   // Client-only "Synced …" clock, driven by the real last-sync timestamp
   // (syncedAt) rather than mount time — so a plain refresh keeps counting up
@@ -520,7 +523,13 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               />
             </div>
           ) : tab === "calendar" ? (
-            <CalendarTab activities={planActivities} plan={plan.plan} edits={edits} />
+            <CalendarTab
+              activities={planActivities}
+              plan={plan.plan}
+              edits={edits}
+              view={calendarView}
+              onViewChange={setCalendarView}
+            />
           ) : tab === "activities" ? (
             <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
               <h2 className="label mb-4">Last 12 weeks</h2>
