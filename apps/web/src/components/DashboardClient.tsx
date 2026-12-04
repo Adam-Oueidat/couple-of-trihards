@@ -160,6 +160,28 @@ function formatAgo(syncedAt: number): string {
   return `${days}d ago`;
 }
 
+// Two arrows chasing round a circle, drawn like the ThemeToggle glyphs. Turns
+// while a sync runs, unless the athlete asked for reduced motion.
+function SyncGlyph({ spinning }: { spinning: boolean }) {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={spinning ? "motion-safe:animate-spin" : undefined}
+    >
+      <path d="M13.5 8A5.5 5.5 0 0 1 3.6 11.3M2.5 8a5.5 5.5 0 0 1 9.9-3.3" />
+      <path d="M12.6 2.2v2.6H10M3.4 13.8v-2.6H6" />
+    </svg>
+  );
+}
+
 export function DashboardClient({ athlete, activities, planActivities, weeklyVolume, currentWeek, trainingLoad, blockRecap, planRecap, qualityRecap, syncedAt, syncState, trainingPlan, planSummary, planOverrides, customWorkouts, isAdmin, today, calendarPrefs, runThreshold, analyses }: Props) {
   // The page comes from the address, so a refresh, a bookmark or the Back
   // button lands where the athlete was. Switching pages pushes a new address
@@ -389,12 +411,15 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
     });
   }, [activities, today, plan.plan, trainingLoad]);
 
+  // One row in a 220px sidebar (and between logo and avatar on a phone), so the
+  // button is a fixed 32px icon and the label takes what is left: a long label
+  // wraps inside its own box rather than pushing the button onto a new line.
   const syncStatus = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2">
       {agoLabel && (
-        <span className="meta inline-flex items-center gap-1.5">
+        <span className="meta flex min-w-0 flex-1 items-center gap-1.5">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${syncState === "unreachable" ? "bg-[var(--warn)]" : "bg-[var(--ok)]"}`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${syncState === "unreachable" ? "bg-[var(--warn)]" : "bg-[var(--ok)]"}`}
             aria-hidden="true"
           />
           {syncState === "unreachable" ? (
@@ -406,7 +431,7 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               Syncing…
             </span>
           ) : (
-            <>Synced {agoLabel}</>
+            <span className="min-w-0">Synced {agoLabel}</span>
           )}
         </span>
       )}
@@ -414,10 +439,12 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
         type="button"
         onClick={refresh}
         disabled={pending}
-        aria-label="Sync data from Strava"
-        className="btn btn-secondary btn-sm ml-auto"
+        aria-busy={pending}
+        aria-label={pending ? "Syncing data from Strava" : "Sync data from Strava"}
+        title={pending ? "Syncing from Strava…" : "Sync from Strava"}
+        className="btn btn-secondary btn-sm ml-auto w-8 shrink-0 px-0"
       >
-        {pending ? "Syncing…" : "Sync"}
+        <SyncGlyph spinning={pending} />
       </button>
     </div>
   );
