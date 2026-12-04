@@ -212,8 +212,10 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
     tab === "calendar" || tab === "plan" ? `${tab}:${refreshKey}` : null,
   );
 
-  // Month or week on the calendar, kept here so it survives tab switches.
+  // Month or week on the calendar, and the period on screen, kept here so the
+  // athlete comes back to where they left it after a tab switch.
   const [calendarView, setCalendarView] = useState<CalendarView>("month");
+  const [calendarDate, setCalendarDate] = useState(() => new Date());
 
   // Client-only "Synced …" clock, driven by the real last-sync timestamp
   // (syncedAt) rather than mount time — so a plain refresh keeps counting up
@@ -529,6 +531,8 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               edits={edits}
               view={calendarView}
               onViewChange={setCalendarView}
+              viewDate={calendarDate}
+              onViewDateChange={setCalendarDate}
             />
           ) : tab === "activities" ? (
             <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">

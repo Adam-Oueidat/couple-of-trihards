@@ -79,12 +79,15 @@ interface Props {
    */
   edits: PlanEdits;
   /**
-   * Month or week, owned by the dashboard shell for the same reason as
-   * `edits`: the calendar unmounts on every tab switch, so state held here
-   * dropped back to Month each time the athlete came back.
+   * Month or week, and a day inside the period on screen. Both are owned by
+   * the dashboard shell for the same reason as `edits`: the calendar unmounts
+   * on every tab switch, so state held here dropped back to this month each
+   * time the athlete came back.
    */
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
+  viewDate: Date;
+  onViewDateChange: (date: Date) => void;
 }
 
 const DRAG_MIME = "application/x-trihard";
@@ -125,7 +128,15 @@ function monthGrid(year: number, month: number): Date[][] {
 
 
 
-export function CalendarTab({ activities, plan, edits, view, onViewChange }: Props) {
+export function CalendarTab({
+  activities,
+  plan,
+  edits,
+  view,
+  onViewChange,
+  viewDate,
+  onViewDateChange: setViewDate,
+}: Props) {
   const {
     overrides,
     workouts,
@@ -134,7 +145,6 @@ export function CalendarTab({ activities, plan, edits, view, onViewChange }: Pro
     reloadOverrides: loadOverrides,
     reloadWorkouts: loadWorkouts,
   } = edits;
-  const [viewDate, setViewDate] = useState(() => new Date());
   const [form, setForm] = useState<AddFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
