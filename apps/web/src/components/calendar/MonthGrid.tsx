@@ -20,7 +20,14 @@ export type DragPayload =
 
 interface Props extends CalendarDayActions {
   weeks: Date[][];
-  month: number;
+  /**
+   * The month on screen, whose days show at full strength while the leading
+   * and trailing days of its neighbours are dimmed. Null shows every day at
+   * full strength: the week view, where all seven days are the subject.
+   */
+  month: number | null;
+  /** Taller cells, for the week view's single row. */
+  tall?: boolean;
   today: string;
   toDateStr: (d: Date) => string;
   planByDate: Map<string, PlannedSession[]>;
@@ -39,12 +46,14 @@ interface Props extends CalendarDayActions {
 }
 
 /**
- * The seven-column month grid — desktop only. All drag state and handlers stay
- * with CalendarTab; this renders them.
+ * The seven-column grid — desktop only. A month is several rows of it, a week
+ * one taller row. All drag state and handlers stay with CalendarTab; this
+ * renders them.
  */
 export function MonthGrid({
   weeks,
   month,
+  tall = false,
   today,
   toDateStr,
   planByDate,
@@ -80,7 +89,7 @@ export function MonthGrid({
         <div key={wi} className="grid grid-cols-7 gap-px">
           {week.map((day) => {
             const dateStr = toDateStr(day);
-            const inMonth = day.getMonth() === month;
+            const inMonth = month === null || day.getMonth() === month;
             const isToday = dateStr === today;
             const isDropTarget = dragOverDate === dateStr;
             const sessions = planByDate.get(dateStr) ?? [];
@@ -94,7 +103,7 @@ export function MonthGrid({
                 onDragOver={(e) => onDayDragOver(e, dateStr)}
                 onDragLeave={() => onDayDragLeave(dateStr)}
                 onDrop={(e) => onDayDrop(e, dateStr)}
-                className={`min-h-24 p-1 rounded-md border group transition-colors ${
+                className={`${tall ? "min-h-64" : "min-h-24"} p-1 rounded-md border group transition-colors ${
                   isDropTarget
                     ? "border-orange-500 bg-gray-800"
                     : isToday

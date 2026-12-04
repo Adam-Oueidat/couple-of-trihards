@@ -81,152 +81,185 @@ export function MobileAgenda({
         </p>
       ) : (
         <ul className="space-y-2">
-          {agendaDays.map(({ date, dateStr, sessions, custom, done, unplanned }) => {
-            const isToday = dateStr === today;
-            return (
-              <li
-                key={dateStr}
-                className={`rounded-lg border p-3 ${
-                  isToday
-                    ? "border-orange-500 bg-gray-950/40"
-                    : "border-gray-700 bg-gray-950/40"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span
-                    className={`text-[13px] font-medium ${
-                      isToday ? "text-white" : "text-gray-400"
-                    }`}
-                  >
-                    {AGENDA_DATE_FMT.format(date)}
-                    {isToday ? " · Today" : ""}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm({
-                        date: dateStr,
-                        discipline: "swim",
-                        name: "",
-                        distanceKm: "",
-                        durationMin: "",
-                      })
-                    }
-                    className="btn btn-sm btn-quiet -mr-2"
-                  >
-                    + Add
-                  </button>
-                </div>
-
-                <div className="space-y-1.5">
-                  {sessions.map((s) => {
-                    const moved = s.movedFrom !== undefined;
-                    const skipped = s.skipped === true;
-                    return (
-                      <div key={s.id} className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openSessionEditor(s)}
-                          className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${
-                            skipped ? SKIPPED_CHIP : PLAN_CHIP
-                          } ${
-                            skipped
-                              ? ""
-                              : done?.has(s.discipline) && s.date <= today
-                                ? ""
-                                : s.date < today
-                                  ? "opacity-50 line-through"
-                                  : ""
-                          } ${moved ? "ring-1 ring-orange-500/40" : ""}`}
-                        >
-                          <DisciplineGlyph
-                            discipline={s.discipline}
-                            size={12}
-                            className={`flex-shrink-0 ${skipped ? "" : DISCIPLINE_GLYPH[s.discipline]}`}
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span
-                              className={`block truncate ${skipped ? "line-through" : ""}`}
-                            >
-                              {sessionLabel(s)}
-                            </span>
-                            {/* The reason sits under the name rather than in a
-                                tooltip: there is no hover on a phone. */}
-                            {skipped && s.skipReason && (
-                              <span className="block truncate text-xs text-gray-500 mt-1">
-                                {s.skipReason}
-                              </span>
-                            )}
-                          </span>
-                          {skipped && (
-                            <span
-                              className={`${SKIPPED_BADGE} px-1.5 text-xs`}
-                            >
-                              Skipped
-                            </span>
-                          )}
-                        </button>
-                        {moved && (
-                          <button
-                            type="button"
-                            onClick={() => resetMove(s.id)}
-                            aria-label={`Reset to ${s.movedFrom}`}
-                            className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
-                          >
-                            ↺
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {custom.map((w) => (
-                    <div key={w.id} className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openWorkoutEditor(w)}
-                        className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${PLAN_CHIP}`}
-                      >
-                        <DisciplineGlyph
-                          discipline={w.discipline}
-                          size={12}
-                          className={`flex-shrink-0 ${DISCIPLINE_GLYPH[w.discipline]}`}
-                        />
-                        <span className="truncate flex-1">
-                          {w.distanceKm
-                            ? `${w.distanceKm}km `
-                            : w.durationMin
-                              ? `${w.durationMin}min `
-                              : ""}
-                          {w.name}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeWorkout(w.id)}
-                        aria-label={`Remove ${w.name}`}
-                        className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-
-                  {unplanned.map((a) => (
-                    <div key={a.id} className="flex">
-                      <ActivityChip activity={a} onOpen={openActivity} size="agenda" />
-                    </div>
-                  ))}
-
-                  {sessions.length === 0 && custom.length === 0 && unplanned.length === 0 && (
-                    <p className="text-gray-500 text-xs">Rest day</p>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+          {agendaDays.map((day) => (
+            <AgendaDayCard
+              key={day.dateStr}
+              day={day}
+              today={today}
+              openActivity={openActivity}
+              setForm={setForm}
+              openSessionEditor={openSessionEditor}
+              openWorkoutEditor={openWorkoutEditor}
+              removeWorkout={removeWorkout}
+              resetMove={resetMove}
+            />
+          ))}
         </ul>
       )}
     </div>
+  );
+}
+
+interface DayCardProps extends CalendarDayActions {
+  day: AgendaDay;
+  today: string;
+  openActivity: (a: StravaActivity) => void;
+}
+
+/**
+ * One day as a card of tap targets. The phone agenda lists the month's busy
+ * days with it, and the week view lists all seven, so a day reads the same in
+ * both.
+ */
+export function AgendaDayCard({
+  day: { date, dateStr, sessions, custom, done, unplanned },
+  today,
+  openActivity,
+  setForm,
+  openSessionEditor,
+  openWorkoutEditor,
+  removeWorkout,
+  resetMove,
+}: DayCardProps) {
+  const isToday = dateStr === today;
+  return (
+    <li
+      className={`rounded-lg border p-3 ${
+        isToday
+          ? "border-orange-500 bg-gray-950/40"
+          : "border-gray-700 bg-gray-950/40"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span
+          className={`text-[13px] font-medium ${
+            isToday ? "text-white" : "text-gray-400"
+          }`}
+        >
+          {AGENDA_DATE_FMT.format(date)}
+          {isToday ? " · Today" : ""}
+        </span>
+        <button
+          type="button"
+          onClick={() =>
+            setForm({
+              date: dateStr,
+              discipline: "swim",
+              name: "",
+              distanceKm: "",
+              durationMin: "",
+            })
+          }
+          className="btn btn-sm btn-quiet -mr-2"
+        >
+          + Add
+        </button>
+      </div>
+
+      <div className="space-y-1.5">
+        {sessions.map((s) => {
+          const moved = s.movedFrom !== undefined;
+          const skipped = s.skipped === true;
+          return (
+            <div key={s.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openSessionEditor(s)}
+                className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${
+                  skipped ? SKIPPED_CHIP : PLAN_CHIP
+                } ${
+                  skipped
+                    ? ""
+                    : done?.has(s.discipline) && s.date <= today
+                      ? ""
+                      : s.date < today
+                        ? "opacity-50 line-through"
+                        : ""
+                } ${moved ? "ring-1 ring-orange-500/40" : ""}`}
+              >
+                <DisciplineGlyph
+                  discipline={s.discipline}
+                  size={12}
+                  className={`flex-shrink-0 ${skipped ? "" : DISCIPLINE_GLYPH[s.discipline]}`}
+                />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block truncate ${skipped ? "line-through" : ""}`}
+                  >
+                    {sessionLabel(s)}
+                  </span>
+                  {/* The reason sits under the name rather than in a
+                      tooltip: there is no hover on a phone. */}
+                  {skipped && s.skipReason && (
+                    <span className="block truncate text-xs text-gray-500 mt-1">
+                      {s.skipReason}
+                    </span>
+                  )}
+                </span>
+                {skipped && (
+                  <span
+                    className={`${SKIPPED_BADGE} px-1.5 text-xs`}
+                  >
+                    Skipped
+                  </span>
+                )}
+              </button>
+              {moved && (
+                <button
+                  type="button"
+                  onClick={() => resetMove(s.id)}
+                  aria-label={`Reset to ${s.movedFrom}`}
+                  className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
+                >
+                  ↺
+                </button>
+              )}
+            </div>
+          );
+        })}
+
+        {custom.map((w) => (
+          <div key={w.id} className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openWorkoutEditor(w)}
+              className={`flex-1 min-w-0 px-3 py-2 rounded-lg border text-xs leading-tight flex items-center gap-2 text-left cursor-pointer ${PLAN_CHIP}`}
+            >
+              <DisciplineGlyph
+                discipline={w.discipline}
+                size={12}
+                className={`flex-shrink-0 ${DISCIPLINE_GLYPH[w.discipline]}`}
+              />
+              <span className="truncate flex-1">
+                {w.distanceKm
+                  ? `${w.distanceKm}km `
+                  : w.durationMin
+                    ? `${w.durationMin}min `
+                    : ""}
+                {w.name}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => removeWorkout(w.id)}
+              aria-label={`Remove ${w.name}`}
+              className="flex-shrink-0 px-3 py-2 rounded-lg border border-gray-700 text-gray-400 text-xs cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+
+        {unplanned.map((a) => (
+          <div key={a.id} className="flex">
+            <ActivityChip activity={a} onOpen={openActivity} size="agenda" />
+          </div>
+        ))}
+
+        {sessions.length === 0 && custom.length === 0 && unplanned.length === 0 && (
+          <p className="text-gray-500 text-xs">Rest day</p>
+        )}
+      </div>
+    </li>
   );
 }

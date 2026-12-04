@@ -60,6 +60,14 @@ const PlannedVsActual = dynamic(
   { ssr: false, loading: () => null },
 );
 import { CalendarTab } from "./CalendarTab";
+import {
+  calendarDateString,
+  dateFromCalendarString,
+  saveCalendarDate,
+  saveCalendarView,
+  type CalendarPrefs,
+  type CalendarView,
+} from "./calendar/calendar-prefs";
 import { PlanSourceCard } from "./PlanSourceCard";
 import { CreatePlanDialog } from "./plan-draft/CreatePlanDialog";
 import { PlanDraftPanel } from "./plan-draft/PlanDraftPanel";
@@ -112,6 +120,8 @@ interface Props {
   isAdmin: boolean;
   /** Athlete-local YYYY-MM-DD, as the server resolved it. */
   today: string;
+  /** Where the athlete left the calendar, read from cookies by the server. */
+  calendarPrefs: CalendarPrefs;
   /** Same estimate the coach quotes; null when nothing recent sets it. */
   runThreshold: RunThreshold | null;
   /** Saved coach analyses, keyed by Strava activity id. */
@@ -172,7 +182,7 @@ function SyncGlyph({ spinning }: { spinning: boolean }) {
   );
 }
 
-export function DashboardClient({ athlete, activities, planActivities, weeklyVolume, currentWeek, trainingLoad, blockRecap, planRecap, qualityRecap, syncedAt, syncState, trainingPlan, planSummary, planOverrides, customWorkouts, isAdmin, today, runThreshold, analyses }: Props) {
+export function DashboardClient({ athlete, activities, planActivities, weeklyVolume, currentWeek, trainingLoad, blockRecap, planRecap, qualityRecap, syncedAt, syncState, trainingPlan, planSummary, planOverrides, customWorkouts, isAdmin, today, calendarPrefs, runThreshold, analyses }: Props) {
   // The page comes from the address, so a refresh, a bookmark or the Back
   // button lands where the athlete was. Switching pages pushes a new address
   // without a reload; Next.js keeps usePathname in step with pushState.
@@ -233,6 +243,22 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
     { overrides: planOverrides, workouts: customWorkouts },
     tab === "calendar" || tab === "plan" ? `${tab}:${refreshKey}` : null,
   );
+
+  // Month or week on the calendar, and the period on screen, kept here so the
+  // athlete comes back to where they left it after a tab switch, and saved to
+  // cookies on every change so a reload comes back there too.
+  const [calendarView, setCalendarView] = useState<CalendarView>(calendarPrefs.view);
+  const [calendarDate, setCalendarDate] = useState(() =>
+    calendarPrefs.date ? dateFromCalendarString(calendarPrefs.date) : new Date(),
+  );
+  function changeCalendarView(view: CalendarView) {
+    setCalendarView(view);
+    saveCalendarView(view);
+  }
+  function changeCalendarDate(date: Date) {
+    setCalendarDate(date);
+    saveCalendarDate(calendarDateString(date));
+  }
 
   // Client-only "Synced …" clock, driven by the real last-sync timestamp
   // (syncedAt) rather than mount time — so a plain refresh keeps counting up
@@ -547,7 +573,15 @@ export function DashboardClient({ athlete, activities, planActivities, weeklyVol
               />
             </div>
           ) : tab === "calendar" ? (
-            <CalendarTab activities={planActivities} plan={plan.plan} edits={edits} />
+            <CalendarTab
+              activities={planActivities}
+              plan={plan.plan}
+              edits={edits}
+              view={calendarView}
+              onViewChange={changeCalendarView}
+              viewDate={calendarDate}
+              onViewDateChange={changeCalendarDate}
+            />
           ) : tab === "activities" ? (
             <div className="rounded-[14px] border border-gray-700 bg-gray-900 p-5">
               <h2 className="label mb-4">Last 12 weeks</h2>
