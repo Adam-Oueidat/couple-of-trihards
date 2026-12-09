@@ -82,6 +82,21 @@ export const mobileTokens = sqliteTable(
   (t) => [index("mobile_tokens_user_idx").on(t.userId)],
 );
 
+// The athlete's private calendar-subscription link (an .ics feed that Apple
+// Calendar, Google Calendar or Outlook polls). Calendar apps cannot sign in,
+// so the link carries its own secret: looked up by its SHA-256 hash, and kept
+// encrypted alongside so the Calendar tab can show the same link again. One
+// row per athlete; resetting the link replaces it, turning it off deletes it.
+export const calendarFeeds = sqliteTable("calendar_feeds", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  tokenEnc: text("token_enc").notNull(),
+  lastFetchedAt: integer("last_fetched_at"),
+  createdAt: createdAt(),
+});
+
 // One-time codes for the mobile OAuth hand-off (PKCE). The Strava callback
 // stores one here instead of putting a bearer token in the deep link; the app
 // trades it, with the PKCE verifier, at POST /api/auth/mobile/token. Only the
@@ -570,6 +585,7 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 export type StravaToken = typeof stravaTokens.$inferSelect;
 export type MobileToken = typeof mobileTokens.$inferSelect;
 export type MobileAuthCode = typeof mobileAuthCodes.$inferSelect;
+export type CalendarFeed = typeof calendarFeeds.$inferSelect;
 export type StravaCacheEntry = typeof stravaCache.$inferSelect;
 export type ActivityQualityRow = typeof activityQuality.$inferSelect;
 export type NewActivityQualityRow = typeof activityQuality.$inferInsert;

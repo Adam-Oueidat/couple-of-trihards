@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { StravaActivity } from "@trihards/core";
 import { getDiscipline } from "@trihards/core";
@@ -27,6 +27,7 @@ import {
 import { MonthGrid, type DragPayload } from "./calendar/MonthGrid";
 import { MobileAgenda, type AgendaDay } from "./calendar/MobileAgenda";
 import { WeekAgenda } from "./calendar/WeekAgenda";
+import { SubscribeModal } from "./calendar/SubscribeModal";
 import { calendarDateString, type CalendarView } from "./calendar/calendar-prefs";
 
 export type { CalendarView };
@@ -147,6 +148,8 @@ export function CalendarTab({
     reloadWorkouts: loadWorkouts,
   } = edits;
   const [form, setForm] = useState<AddFormState | null>(null);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const closeSubscribe = useCallback(() => setSubscribeOpen(false), []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
@@ -710,8 +713,16 @@ export function CalendarTab({
           >
             Today
           </button>
+          <button
+            type="button"
+            onClick={() => setSubscribeOpen(true)}
+            className="btn btn-sm btn-quiet max-sm:h-10"
+          >
+            Subscribe
+          </button>
         </div>
       </div>
+      {subscribeOpen && <SubscribeModal onClose={closeSubscribe} />}
 
       {/* No plan of their own means no plan at all: say so, rather than let an
           empty week read as a week of rest. */}
