@@ -85,14 +85,16 @@ export const mobileTokens = sqliteTable(
 // The athlete's private calendar-subscription link (an .ics feed that Apple
 // Calendar, Google Calendar or Outlook polls). Calendar apps cannot sign in,
 // so the link carries its own secret: looked up by its SHA-256 hash, and kept
-// encrypted alongside so the Calendar tab can show the same link again. One
-// row per athlete; resetting the link replaces it, turning it off deletes it.
+// encrypted alongside so the Calendar tab can show the same link again. With
+// no TOKEN_ENCRYPTION_KEY, token_enc stays null rather than holding the secret
+// in the clear, and the link is shown once. One row per athlete; resetting the
+// link replaces it, turning it off deletes it.
 export const calendarFeeds = sqliteTable("calendar_feeds", {
   userId: text("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
-  tokenEnc: text("token_enc").notNull(),
+  tokenEnc: text("token_enc"),
   lastFetchedAt: integer("last_fetched_at"),
   createdAt: createdAt(),
 });

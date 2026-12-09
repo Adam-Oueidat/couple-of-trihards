@@ -4,7 +4,7 @@ import { applyPlanOverrides, createLogger, planSessions } from "@trihards/core";
 import { calendarFeeds, getDb, licenses } from "@trihards/db";
 import { buildCalendarFeed } from "./ics";
 import { getOverrides } from "./plan-overrides";
-import { decryptToken, encryptToken } from "./token-crypto";
+import { canEncryptTokens, decryptToken, encryptToken } from "./token-crypto";
 import { getActiveTrainingPlan } from "./training-plans";
 import { getWorkouts } from "./workouts";
 
@@ -15,6 +15,15 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * The per-athlete part of the feed's event UIDs. Derived from the user id so
+ * it never changes (UIDs must stay put for updates to land) without putting
+ * the raw id in a document the athlete hands to calendar providers.
+ */
+export function feedUidScope(userId: string): string {
+  return createHash("sha256").update(`calendar-uid:${userId}`).digest("hex").slice(0, 16);
 }
 
 /** The path the feed is served at, relative to the app origin. */
@@ -28,21 +37,30 @@ export function tokenFromFileName(file: string): string | null {
   return TOKEN_RE.test(token) ? token : null;
 }
 
-/** The athlete's current feed token, or null when they have not turned the feed on. */
-export async function getFeedToken(userId: string): Promise<string | null> {
+export interface FeedState {
+  /** Whether a link exists and is serving. */
+  active: boolean;
+  /**
+   * The link's token, when it can be shown again. Null for an active feed
+   * whose token was not stored (no TOKEN_ENCRYPTION_KEY when it was made) or
+   * cannot be decrypted (the key changed): the link still works, so the
+   * athlete is offered Reset and Turn off rather than told the feed is off.
+   */
+  token: string | null;
+}
+
+export async function getFeedState(userId: string): Promise<FeedState> {
   const [row] = await getDb()
     .select({ tokenEnc: calendarFeeds.tokenEnc })
     .from(calendarFeeds)
     .where(eq(calendarFeeds.userId, userId));
-  if (!row) return null;
+  if (!row) return { active: false, token: null };
+  if (!row.tokenEnc) return { active: true, token: null };
   try {
-    return decryptToken(row.tokenEnc);
+    return { active: true, token: decryptToken(row.tokenEnc) };
   } catch (err) {
-    // The key changed or is missing: the stored link cannot be shown again.
-    // The hash still resolves feeds, so subscribers keep working; the athlete
-    // sees the feed as off and can turn it on for a fresh link.
     log.warn("could not decrypt calendar feed token", { userId, error: String(err) });
-    return null;
+    return { active: true, token: null };
   }
 }
 
@@ -53,7 +71,10 @@ export async function getFeedToken(userId: string): Promise<string | null> {
  */
 export async function rotateFeedToken(userId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  const values = { tokenHash: hashToken(token), tokenEnc: encryptToken(token), lastFetchedAt: null };
+  // Only an encrypted copy is kept: without a key the link is shown once,
+  // never stored readable next to the hash that protects it.
+  const tokenEnc = canEncryptTokens() ? encryptToken(token) : null;
+  const values = { tokenHash: hashToken(token), tokenEnc, lastFetchedAt: null };
   await getDb()
     .insert(calendarFeeds)
     .values({ userId, ...values })
@@ -106,5 +127,5 @@ export async function renderFeed(userId: string, calendarUrl: string): Promise<s
     getWorkouts(userId),
   ]);
   const sessions = applyPlanOverrides(planSessions(active?.plan ?? null), overrides);
-  return buildCalendarFeed({ sessions, workouts, calendarUrl });
+  return buildCalendarFeed({ sessions, workouts, calendarUrl, uidScope: feedUidScope(userId) });
 }

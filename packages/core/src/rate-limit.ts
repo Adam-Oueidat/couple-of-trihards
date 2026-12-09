@@ -175,3 +175,15 @@ let _stravaRead: Limiter | null = null;
 export function stravaReadLimiter(): Limiter {
   return (_stravaRead ??= makeLimiter("rl:strava-read", 15, 15 * 60 * 1000, "15 m"));
 }
+
+let _calendarFeed: Limiter | null = null;
+
+/**
+ * The public calendar feed, per client IP, checked before the token is looked
+ * up so unknown links cost nothing past the budget. Looser than anonLimiter:
+ * Google and Outlook fetch subscriptions for many people from shared servers,
+ * and each fetch is one request.
+ */
+export function calendarFeedLimiter(): Limiter {
+  return (_calendarFeed ??= makeLimiter("rl:calendar-feed", 120, 60 * 1000, "1 m"));
+}

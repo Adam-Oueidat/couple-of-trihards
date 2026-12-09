@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createLogger, defaultLimiter } from "@trihards/core";
-import { appOrigin, withLimit } from "@/lib/api";
+import { calendarFeedLimiter, createLogger, defaultLimiter } from "@trihards/core";
+import { appOrigin, clientIp, withLimit } from "@/lib/api";
 import { renderFeed, resolveFeedToken, tokenFromFileName } from "@/lib/calendar-feed";
 
 const log = createLogger("calendar-feed-route");
@@ -12,6 +12,11 @@ const log = createLogger("calendar-feed-route");
  * token exists.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ file: string }> }) {
+  // Per IP before the lookup, so guessing at links is bounded like every other
+  // anonymous route; then per athlete once the link is known.
+  const byIp = await withLimit(calendarFeedLimiter(), clientIp(request));
+  if (byIp) return byIp;
+
   const { file } = await params;
   const token = tokenFromFileName(file);
   const userId = token ? await resolveFeedToken(token) : null;

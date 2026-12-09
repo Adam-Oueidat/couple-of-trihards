@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ab4ad511-51c9-402e-ac46-a914abaf97d5",
+  "id": "a02c54ac-e10e-442a-9b92-39a5d925d6ac",
   "prevId": "a5938c50-2421-4f39-874c-93a585b915a6",
   "tables": {
     "activity_notes": {
@@ -490,7 +490,7 @@
           "name": "token_enc",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "last_fetched_at": {

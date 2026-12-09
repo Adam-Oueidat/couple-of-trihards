@@ -33,6 +33,8 @@ const SESSION_TYPE: Record<PlannedSession["type"], string> = {
 export interface CalendarFeedInput {
   sessions: PlannedSession[];
   workouts: CustomWorkout[];
+  /** Per-athlete part of every UID (see feedUidScope); letters, digits and dashes. */
+  uidScope: string;
   /** Link back to the calendar, attached to every event. */
   calendarUrl: string;
   /** Stamp for DTSTAMP; injectable so tests are deterministic. */
@@ -114,11 +116,11 @@ function event(e: EventFields): string[] {
   return lines;
 }
 
-function sessionEvent(s: PlannedSession, url: string, stamp: string): string[] {
+function sessionEvent(s: PlannedSession, scope: string, url: string, stamp: string): string[] {
   const amount = formatAmount(s.km, s.durationMin);
   const title = `${SPORT[s.discipline]}: ${s.name}${amount ? ` (${amount})` : ""}`;
   return event({
-    uid: `session-${s.id}@${UID_DOMAIN}`,
+    uid: `session-${s.id}.${scope}@${UID_DOMAIN}`,
     date: s.date,
     summary: s.skipped ? `Skipped: ${title}` : title,
     description: [
@@ -132,10 +134,10 @@ function sessionEvent(s: PlannedSession, url: string, stamp: string): string[] {
   });
 }
 
-function workoutEvent(w: CustomWorkout, url: string, stamp: string): string[] {
+function workoutEvent(w: CustomWorkout, scope: string, url: string, stamp: string): string[] {
   const amount = formatAmount(w.distanceKm, w.durationMin);
   return event({
-    uid: `workout-${w.id}@${UID_DOMAIN}`,
+    uid: `workout-${w.id}.${scope}@${UID_DOMAIN}`,
     date: w.date,
     summary: `${SPORT[w.discipline]}: ${w.name}${amount ? ` (${amount})` : ""}`,
     description: [w.notes ?? ""],
@@ -161,10 +163,10 @@ export function buildCalendarFeed(input: CalendarFeedInput): string {
   ];
   for (const s of input.sessions) {
     if (s.hidden) continue;
-    lines.push(...sessionEvent(s, input.calendarUrl, stamp));
+    lines.push(...sessionEvent(s, input.uidScope, input.calendarUrl, stamp));
   }
   for (const w of input.workouts) {
-    lines.push(...workoutEvent(w, input.calendarUrl, stamp));
+    lines.push(...workoutEvent(w, input.uidScope, input.calendarUrl, stamp));
   }
   lines.push("END:VCALENDAR");
   return lines.map(foldLine).join("\r\n") + "\r\n";

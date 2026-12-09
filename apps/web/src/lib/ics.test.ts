@@ -43,15 +43,15 @@ function lines(ics: string): string[] {
 
 describe("buildCalendarFeed", () => {
   it("writes a valid calendar wrapper with CRLF line endings", () => {
-    const ics = buildCalendarFeed({ sessions: [], workouts: [], calendarUrl: URL, now: NOW });
+    const ics = buildCalendarFeed({ sessions: [], workouts: [], calendarUrl: URL, uidScope: "u1scope", now: NOW });
     expect(ics.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")).toBe(true);
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
     expect(ics.replace(/\r\n/g, "")).not.toMatch(/\n/);
   });
 
   it("makes each session an all-day event keyed by its stable id", () => {
-    const out = lines(buildCalendarFeed({ sessions: [session()], workouts: [], calendarUrl: URL, now: NOW }));
-    expect(out).toContain("UID:session-abc123@trilog");
+    const out = lines(buildCalendarFeed({ sessions: [session()], workouts: [], calendarUrl: URL, uidScope: "u1scope", now: NOW }));
+    expect(out).toContain("UID:session-abc123.u1scope@trilog");
     expect(out).toContain("DTSTART;VALUE=DATE:20261214");
     expect(out).toContain("DTEND;VALUE=DATE:20261215");
     expect(out).toContain("DTSTAMP:20261209T083000Z");
@@ -61,8 +61,8 @@ describe("buildCalendarFeed", () => {
 
   it("keeps the UID when a session is moved, so it moves instead of duplicating", () => {
     const moved = session({ date: "2026-12-16", movedFrom: "2026-12-14", moveReason: "Work trip" });
-    const out = lines(buildCalendarFeed({ sessions: [moved], workouts: [], calendarUrl: URL, now: NOW }));
-    expect(out).toContain("UID:session-abc123@trilog");
+    const out = lines(buildCalendarFeed({ sessions: [moved], workouts: [], calendarUrl: URL, uidScope: "u1scope", now: NOW }));
+    expect(out).toContain("UID:session-abc123.u1scope@trilog");
     expect(out).toContain("DTSTART;VALUE=DATE:20261216");
     expect(out.find((l) => l.startsWith("DESCRIPTION:"))).toContain("Moved from 2026-12-14: Work trip");
   });
@@ -76,17 +76,26 @@ describe("buildCalendarFeed", () => {
         ],
         workouts: [],
         calendarUrl: URL,
+        uidScope: "u1scope",
         now: NOW,
       }),
     );
-    expect(out).not.toContain("UID:session-gone@trilog");
+    expect(out).not.toContain("UID:session-gone.u1scope@trilog");
     expect(out).toContain("SUMMARY:Skipped: Run: Long run (18 km)");
     expect(out.find((l) => l.startsWith("DESCRIPTION:"))).toContain("Skipped: Sick");
   });
 
+  it("gives two athletes on the same plan different UIDs", () => {
+    const uid = (uidScope: string) =>
+      lines(buildCalendarFeed({ sessions: [session()], workouts: [], calendarUrl: URL, uidScope, now: NOW })).find(
+        (l) => l.startsWith("UID:"),
+      );
+    expect(uid("athlete-a")).not.toBe(uid("athlete-b"));
+  });
+
   it("includes custom workouts", () => {
-    const out = lines(buildCalendarFeed({ sessions: [], workouts: [workout()], calendarUrl: URL, now: NOW }));
-    expect(out).toContain("UID:workout-w1@trilog");
+    const out = lines(buildCalendarFeed({ sessions: [], workouts: [workout()], calendarUrl: URL, uidScope: "u1scope", now: NOW }));
+    expect(out).toContain("UID:workout-w1.u1scope@trilog");
     expect(out).toContain("SUMMARY:Swim: Pool drills (45 min)");
     expect(out).toContain("DTSTART;VALUE=DATE:20261215");
   });
@@ -97,6 +106,7 @@ describe("buildCalendarFeed", () => {
         sessions: [session({ name: "Tempo; 3x10, hard", notes: "line one\nline two" })],
         workouts: [],
         calendarUrl: URL,
+        uidScope: "u1scope",
         now: NOW,
       }),
     );
@@ -106,7 +116,7 @@ describe("buildCalendarFeed", () => {
 
   it("rolls a session on the last day of a month into the next month", () => {
     const out = lines(
-      buildCalendarFeed({ sessions: [session({ date: "2026-12-31" })], workouts: [], calendarUrl: URL, now: NOW }),
+      buildCalendarFeed({ sessions: [session({ date: "2026-12-31" })], workouts: [], calendarUrl: URL, uidScope: "u1scope", now: NOW }),
     );
     expect(out).toContain("DTEND;VALUE=DATE:20270101");
   });
