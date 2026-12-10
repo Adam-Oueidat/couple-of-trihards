@@ -60,6 +60,11 @@ function configuredKey(): Buffer | null {
   return null;
 }
 
+/** Whether TOKEN_ENCRYPTION_KEY is set, i.e. encryptToken really encrypts. */
+export function canEncryptTokens(): boolean {
+  return configuredKey() !== null;
+}
+
 export function isEncryptedToken(value: string): boolean {
   return value.startsWith(PREFIX);
 }
