@@ -188,6 +188,12 @@ async function propose(row: PlanAdjustmentRow, identity: StravaIdentity): Promis
   if (message.stop_reason === "max_tokens") {
     throw new UserFacingError("That change is too big to propose at once. Try a narrower request.");
   }
+  // Anything else unfinished, above all `schema_enforcement_failed` (Opus 5.6):
+  // a 200 whose JSON never matched the schema, so it must not be parsed.
+  if (message.stop_reason !== "end_turn") {
+    log.warn("plan adjustment not finished", { adjustmentId: row.id, stopReason: message.stop_reason });
+    throw new UserFacingError("The coach's answer couldn't be read. Try again.");
+  }
 
   const text = message.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")

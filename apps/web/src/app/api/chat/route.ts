@@ -319,13 +319,13 @@ export async function POST(request: NextRequest) {
         // cap is enforced here, not requested there.
         let calendarWrites = 0;
         for (let round = 0; round < 5; round++) {
-          // Beta namespace for `block_binding`. Sonnet 5.5 ties a thinking
+          // Beta namespace for `block_binding`. Sonnet 5.6 ties a thinking
           // block to the exact system prompt, tools and earlier messages that
           // produced it, and this route changes two of those between turns: the
           // training context in `system` carries today's date and live load, and
           // history is a sliding window of the last 20 messages. Replaying a
-          // stored block after either is a 400 on accounts the check is enforced
-          // for. "drop_block" drops the blocks that no longer match instead —
+          // stored block after either is a 400 by default, on every account.
+          // "drop_block" drops the blocks that no longer match instead —
           // those from earlier turns — while blocks from this turn's own tool
           // rounds, where nothing before them has changed, still reach the model.
           const stream = anthropic.beta.messages.stream({
