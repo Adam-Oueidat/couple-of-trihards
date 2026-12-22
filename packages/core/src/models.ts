@@ -7,15 +7,21 @@
  * are built around, and can 400 on a parameter the next generation drops
  * (`budget_tokens` and `temperature` are accepted on Sonnet 4.6 and rejected on
  * Sonnet 5; forced `tool_choice` and disabled thinking are accepted on Sonnet 5
- * and rejected on Sonnet 5.5). Moving a role forward is a reviewed edit, never an automatic one.
+ * and rejected on Sonnet 5.5; structured output can stop with
+ * `schema_enforcement_failed` from Sonnet 5.6 and Opus 5.6). Moving a role
+ * forward is a reviewed edit, never an automatic one.
  *
  * Each role reads an env override first so a model can be rolled forward — or
  * rolled back — without a deploy, since App Runner owns its environment
  * independently of deploy.yml.
+ *
+ * The fallbacks trail their model by one version, so roll the two back together:
+ * setting only PLAN_BUILD_MODEL to claude-opus-5-5 would name it as its own
+ * fallback, which the API rejects.
  */
 
 /** The coaching chat. Interactive and streamed, so it is latency-sensitive. */
-export const COACH_MODEL = process.env.COACH_MODEL ?? "claude-sonnet-5-5";
+export const COACH_MODEL = process.env.COACH_MODEL ?? "claude-sonnet-5-6";
 
 /**
  * One-shot activity analysis. Streamed, but nobody is waiting mid-sentence.
@@ -26,7 +32,7 @@ export const COACH_MODEL = process.env.COACH_MODEL ?? "claude-sonnet-5-5";
  * pre-race advice for a race already run; Opus 5.5 got both right and caught a
  * watch that measured 290 m over the course. About 2.5x the cost per analysis.
  */
-export const ANALYSIS_MODEL = process.env.ANALYSIS_MODEL ?? "claude-opus-5-5";
+export const ANALYSIS_MODEL = process.env.ANALYSIS_MODEL ?? "claude-opus-5-6";
 
 /**
  * Re-runs an analysis server-side when ANALYSIS_MODEL's safety classifiers
@@ -34,7 +40,7 @@ export const ANALYSIS_MODEL = process.env.ANALYSIS_MODEL ?? "claude-opus-5-5";
  * that model's allowed_fallback_models, and it stays out of PINNED_MODELS.
  */
 export const ANALYSIS_FALLBACK_MODEL =
-  process.env.ANALYSIS_FALLBACK_MODEL ?? "claude-opus-5";
+  process.env.ANALYSIS_FALLBACK_MODEL ?? "claude-opus-5-5";
 
 /**
  * Keeps the coach's memory: condenses a finished conversation into a few
@@ -51,18 +57,19 @@ export const SUMMARY_MODEL = process.env.SUMMARY_MODEL ?? "claude-haiku-5-5";
  * upload against a whole PDF, so it gets the strongest model available.
  */
 export const PLAN_PARSE_MODEL =
-  process.env.PLAN_PARSE_MODEL ?? "claude-opus-5-5";
+  process.env.PLAN_PARSE_MODEL ?? "claude-opus-5-6";
 
 /**
  * Re-runs a plan parse server-side when PLAN_PARSE_MODEL's safety classifiers
  * decline the document. It has to be on that model's `allowed_fallback_models`
- * (see GET /v1/models with the server-side-fallback beta), and it is the
+ * (see GET /v1/models with the server-side-fallback beta), which never includes
+ * the model itself: Opus 5.6 can only fall back to an older Opus. So this is the
  * previous parser, already proven on real plans. Deliberately not in
  * PINNED_MODELS: it is meant to trail the parser, so `pnpm models:check` would
  * flag it as behind forever.
  */
 export const PLAN_PARSE_FALLBACK_MODEL =
-  process.env.PLAN_PARSE_FALLBACK_MODEL ?? "claude-opus-5";
+  process.env.PLAN_PARSE_FALLBACK_MODEL ?? "claude-opus-5-5";
 
 /**
  * Writes a whole training plan from the athlete's request and data. The
@@ -70,11 +77,11 @@ export const PLAN_PARSE_FALLBACK_MODEL =
  * so it gets the strongest model, run in the background (see plan-drafts).
  */
 export const PLAN_BUILD_MODEL =
-  process.env.PLAN_BUILD_MODEL ?? "claude-opus-5-5";
+  process.env.PLAN_BUILD_MODEL ?? "claude-opus-5-6";
 
 /** Same role as PLAN_PARSE_FALLBACK_MODEL, for plan building. */
 export const PLAN_BUILD_FALLBACK_MODEL =
-  process.env.PLAN_BUILD_FALLBACK_MODEL ?? "claude-opus-5";
+  process.env.PLAN_BUILD_FALLBACK_MODEL ?? "claude-opus-5-5";
 
 /** Every pinned role, for `pnpm models:check` to report against. */
 export const PINNED_MODELS = {

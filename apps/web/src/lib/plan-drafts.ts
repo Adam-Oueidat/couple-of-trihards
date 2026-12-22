@@ -310,6 +310,13 @@ async function generate(row: PlanDraftRow, identity: StravaIdentity): Promise<Dr
 }
 
 function readJson<T>(message: Anthropic.Beta.BetaMessage): T {
+  // Refusals and max_tokens are answered by the callers. Anything else
+  // unfinished, above all `schema_enforcement_failed` (Opus 5.6), is a 200 whose
+  // JSON never matched the schema, so it must not be parsed.
+  if (message.stop_reason !== "end_turn") {
+    log.warn("plan output not finished", { stopReason: message.stop_reason });
+    throw new UserFacingError("The coach's plan couldn't be read. Try again.");
+  }
   const text = message.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
     .map((b) => b.text)

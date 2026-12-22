@@ -116,9 +116,10 @@ export async function POST(request: NextRequest) {
     // until it is used.
     max_tokens: 4000,
     thinking: { type: "adaptive" },
-    // Medium, set explicitly (it is also Opus 5.5's default). Against `high` on
-    // the same four activities it caught the same things — the zones, the race
-    // already being run, the long-measuring watch — for ~5% less and faster.
+    // Medium, set explicitly (it is also the default on Opus 5.5 and 5.6).
+    // Measured on Opus 5.5: against `high` on the same four activities it caught
+    // the same things — the zones, the race already being run, the
+    // long-measuring watch — for ~5% less and faster.
     output_config: { effort: "medium" },
     // Stable → volatile, with the breakpoints on the two repeating blocks.
     // See the same construction in app/api/chat/route.ts for the reasoning.

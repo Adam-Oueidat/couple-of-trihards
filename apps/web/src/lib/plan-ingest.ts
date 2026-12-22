@@ -153,6 +153,12 @@ export async function parsePlanDocument(
       "That plan is too long to read in one pass. Try uploading it in shorter blocks.",
     );
   }
+  // Anything else unfinished, above all `schema_enforcement_failed` (Opus 5.6):
+  // a 200 whose JSON never matched the schema, so it must not be parsed.
+  if (message.stop_reason !== "end_turn") {
+    log.warn("plan parse not finished", { stopReason: message.stop_reason });
+    throw new PlanIngestError("The plan couldn't be read this time. Try uploading it again.");
+  }
 
   const text = message.content
     .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
